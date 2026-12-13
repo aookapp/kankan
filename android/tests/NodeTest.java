@@ -76,6 +76,7 @@ public class NodeTest {
     @Test public void syncIsOptInAndOnlyAcceptsHttpsOrigins() {
         Context ctx=RuntimeEnvironment.getApplication();
         assertFalse(Node.prefs(ctx).contains(ReportSync.HOST));
+        assertEquals("https://node.935999.xyz", ReportSync.origin(ReportSync.DEFAULT_ORIGIN));
         assertFalse(Node.start(ctx,true,true,()->{}));
         assertEquals("https://example.org:9443",ReportSync.origin("https://example.org:9443/"));
         for(String bad:new String[]{"http://example.org","https://user@example.org","https://example.org/x",

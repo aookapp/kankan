@@ -23,6 +23,7 @@ import org.json.JSONObject;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class ReportSync {
+    static final String DEFAULT_ORIGIN = "https://node.935999.xyz";
     static final String HOST = "sync.host";
     static final String STATUS = "sync.status";
     static final String TIME = "sync.time";

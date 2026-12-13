@@ -4,6 +4,8 @@
 
 ## 甲骨文云部署包
 
+本项目计划使用 Cloudflare 托管的 node.935999.xyz，手机与 KANKAN_HOME_URL 统一填写 https://node.935999.xyz。仅为新域名配置解析和 HTTPS，保留 kan.935999.xyz 的 EdgeOne Pages 记录及验证记录。
+
 适用已配置 systemd 与 HTTPS 反向代理的 Linux 主机。程序使用 Python 3.10+、SQLite 3.24+ 和 Gunicorn。数据库单独保存在 /var/lib/kankan/quality.sqlite。无需公网开放 SQLite 或 18761。
 
 1. 选择专用 HTTPS 子域名，核实 DNS、证书和代理服务。检查本机回环端口 18761 是否空闲，如已有占用，同时调整两个配置样例。保留现有站点、证书与代理配置的可恢复副本。
