@@ -10,6 +10,8 @@ function run(script, cwd) {
   if (script !== 'index-hn.js') {
     delete env.KANKAN_PROBE_TOKEN;
     delete env.TENCENT_API_URL;
+    delete env.KANKAN_HOME_URL;
+    delete env.KANKAN_HOME_READ_TOKEN;
   }
   execFileSync(process.execPath, [path.join(__dirname, script)], { cwd, env, stdio: 'inherit' });
 }

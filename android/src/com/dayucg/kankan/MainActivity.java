@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
     };
     List<Catalog.Entry> entries;
     TextView headline, connection, start, bind, auto, last, summary, source, good, tried, total;
+    TextView syncStatus, syncNow;
     ProgressBar progress;
     boolean loading;
     long loadedAt;
@@ -124,8 +125,22 @@ public class MainActivity extends Activity {
               .setMessage("同一频道内优先排列最近 7 天试播成功的地址，保留其他候选项。文件内含原始链接，请仅供家庭自用。")
               .setPositiveButton("选择位置",(d,w)->pick(5)).setNegativeButton("取消",null).show();
         });
+        LinearLayout cloud=card(page,WHITE);
+        label(cloud,"检测结果同步",17,INK,true);
+        space(cloud,7);
+        syncStatus=label(cloud,"",13,MUTED,false);
+        space(cloud,10);
+        LinearLayout syncTools=box(cloud,true);
+        flex(action(syncTools,"同步设置",BG,GREEN,v->syncSettings()));
+        syncNow=action(syncTools,"立即同步",GREEN,WHITE,v->{
+            if(blocked())return;
+            if(!Node.start(this,true,true,()->{}))toast("请先连接已绑定的家庭 Wi-Fi");
+            refresh();
+        });
+        flex(syncNow);
+        ((LinearLayout.LayoutParams)syncNow.getLayoutParams()).leftMargin=dp(10);
         space(page,12);
-        label(page,"仅试播你有权访问的内容。每批最多 20 条，每条最多取样 2 MiB。结果只保存在本机，不代表真实收视率。",12,MUTED,false);
+        label(page,"仅试播你有权访问的内容。每批最多 20 条，每条最多取样 2 MiB。试播结果不代表实际收视率。",12,MUTED,false);
         setContentView(scroll);
     }
     @Override protected void onResume() { super.onResume();timer.removeCallbacks(pulse);pulse.run(); }
@@ -159,7 +174,14 @@ public class MainActivity extends Activity {
         progress.setMax(Math.max(1,entries.size()));progress.setProgress(rows.length());
         long end=prefs.getLong("ended",0);
         last.setText(end==0?"每次轮换频道，分批静音试播":date(end)+"   "+prefs.getString("last",""));
-        start.setText(Node.busy?"停止本批检测":!ready?(home.isEmpty()?"绑定家庭 Wi-Fi":"检查家庭网络"):"立即检测下一批");
+        boolean configured=prefs.contains(ReportSync.HOST);
+        syncNow.setVisibility(configured ? View.VISIBLE : View.GONE);
+        long attempt=prefs.getLong(ReportSync.TIME,0);
+        syncStatus.setText(configured ? prefs.getString(ReportSync.HOST,"")+"\n"+
+            (Node.syncing?"正在同步…":(attempt>0?date(attempt)+"  ":"")+prefs.getString(ReportSync.STATUS,"已开启"))
+            :"未开启 · 检测结果仅保留在本机");
+        start.setEnabled(!Node.syncing);
+        start.setText(Node.syncing?"正在同步…":Node.busy?"停止本批检测":!ready?(home.isEmpty()?"绑定家庭 Wi-Fi":"检查家庭网络"):"立即检测下一批");
         summary.setText(home.isEmpty()?"绑定后只在同名 Wi-Fi 下运行，不使用手机流量。":"指定网络  ·  "+home);
         bind.setVisibility(home.isEmpty()?View.GONE:View.VISIBLE);
         bind.setText("重新绑定网络");
@@ -186,12 +208,13 @@ public class MainActivity extends Activity {
         if(ssid.isEmpty()) {toast("无法读取 Wi-Fi 名称，请打开系统位置开关并确认已授权精确位置");return;}
         boolean reset=!ssid.equals(prefs.getString("home",""));
         new AlertDialog.Builder(this).setTitle("绑定 "+ssid+"？")
-            .setMessage("只在同名 Wi-Fi 下试播。请确认这是你家的河南移动网络。"+(reset?"更换网络会清空旧网络检测记录并关闭自动任务。":""))
+            .setMessage("只在同名 Wi-Fi 下试播。请确认这是你家的河南移动网络。"+(reset?"更换网络会清空旧网络检测记录、同步设置并关闭自动任务。":""))
             .setPositiveButton("绑定",(d,w)->{
                 if(!ssid.equals(Node.ssid(this))||blocked())return;
                 if(reset) {
                     MonitorJob.schedule(this,false);
                     SharedPreferences.Editor ed=prefs.edit();
+                    ReportSync.clear(ed);
                     for(String k:prefs.getAll().keySet()) if(k.startsWith("r."))ed.remove(k);
                     ed.remove("ended").remove("offset").putString("home",ssid).apply();
                 }
@@ -230,7 +253,7 @@ public class MainActivity extends Activity {
                 }).setNegativeButton("取消",null).show();return;
         }
         new AlertDialog.Builder(this).setTitle("开启自动检测？")
-            .setMessage("仅检测你有权使用的列表。每两小时一批，全天充电时约 480 MiB/天。手动刷新的河南订阅每天尝试更新，本地导入及内置列表不自动替换。报告只存本机。")
+            .setMessage("仅检测你有权使用的列表。每两小时一批，全天充电时约 480 MiB/天。手动刷新的河南订阅每天尝试更新，本地导入及内置列表不自动替换。已开启同步时，每批完成后会自动上传统计。")
             .setPositiveButton("开启",(d,w)->{if(!MonitorJob.schedule(this,true))toast("系统未接受任务");refresh();})
             .setNegativeButton("取消",null).show();
     }
@@ -277,6 +300,62 @@ public class MainActivity extends Activity {
                 });
             } catch(Exception e) {runOnUiThread(()->{loading=false;refresh();toast("读取失败，原列表未改动。可导入本地 M3U 文件。");});}
         }).start();
+    }
+    void syncSettings() {
+        if(blocked())return;
+        if(prefs.getString("home","").isEmpty()){toast("请先绑定家庭 Wi-Fi");return;}
+        LinearLayout fields=box(null,false);
+        pad(fields,22,8);
+        label(fields,"开启后每批完成时，将近 7 天各地址最新的摘要、时间、试播结果、首帧耗时和分辨率发至指定服务器。数据可能传往境外。服务器可见出口 IP，不上传播放链接、频道名或 Wi-Fi 名称。",13,MUTED,false);
+        EditText endpoint=new EditText(this);
+        endpoint.setHint("https://你的域名");
+        endpoint.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        endpoint.setText(prefs.getString(ReportSync.HOST,""));
+        endpoint.setSingleLine();
+        fields.addView(endpoint,-1,-2);
+        EditText secret=new EditText(this);
+        secret.setHint("专用写入令牌");
+        secret.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        secret.setSingleLine();
+        secret.setSaveEnabled(false);
+        secret.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        fields.addView(secret,-1,-2);
+        ScrollView scroller=new ScrollView(this);
+        scroller.addView(fields);
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("同步设置")
+            .setView(scroller).setPositiveButton("同意并开启",null).setNegativeButton("取消",null);
+        if(prefs.contains(ReportSync.HOST))builder.setNeutralButton("关闭并清除",(d,w)->{
+            synchronized(Node.class){
+                if(blocked())return;
+                SharedPreferences.Editor edit=prefs.edit();
+                ReportSync.clear(edit);
+                edit.apply();
+            }
+            refresh();
+            toast("已清除本机同步配置，服务器历史不变");
+        });
+        AlertDialog dialog=builder.create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(blocked())return;
+            String address=endpoint.getText().toString().trim();
+            String token=secret.getText().toString().trim();
+            try {ReportSync.origin(address);}
+            catch(IllegalArgumentException e){endpoint.setError("请输入 HTTPS 根地址，不含路径和参数");return;}
+            if(!token.matches("[!-~]{16,512}")){secret.setError("请填写专用写入令牌");return;}
+            secret.setText("");
+            dialog.dismiss();
+            loading=true;
+            new Thread(()->{
+                try {
+                    ReportSync.configure(this,address,token);
+                    runOnUiThread(()->toast("已开启。可立即同步，或等待下一批检测完成"));
+                } catch (Exception e) {
+                    runOnUiThread(()->toast("保存失败，请确认设备密钥库可用且没有正在进行的任务"));
+                } finally {runOnUiThread(()->{loading=false; refresh();});}
+            },"KankanSettings").start();
+        });
     }
     void report() {
         JSONArray data=Node.report(this,entries);

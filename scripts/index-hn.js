@@ -19,23 +19,24 @@ const TASKS = [
 const CUSTOM_EPG = "https://kan.935999.xyz/epg.xml";
 
 const { createCheck } = require('./remote-check');
+const { loadHomeQuality, homeCandidates } = require('./home-quality');
 
 async function main() {
   const check = createCheck();
   const playlist = configuredPlaylist(CUSTOM_EPG);
-  const results = await Promise.all(TASKS.map(loadSource));
+  const [results, scores] = await Promise.all([Promise.all(TASKS.map(loadSource)), loadHomeQuality()]);
   results.forEach(playlist.ingest);
 
   const candidates = new Map();
   const pending = new Set();
   const accepted = new Set();
   for (const [key, channel] of playlist.channels) {
-    const urls = [...channel.urls].slice(0, 8);
-    candidates.set(key, urls);
-    for (const url of urls) {
+    const ranked = homeCandidates(channel.urls, scores);
+    candidates.set(key, ranked.map(item => item.url));
+    for (const { url, score } of ranked) {
       // Carrier-specific streams may only be reachable from the subscriber's network.
       const host = new URL(url).hostname;
-      if (!check || /(^|\.)chinamobile\.com$|hnyd|telecom/i.test(host)) accepted.add(url);
+      if (score || !check || /(^|\.)chinamobile\.com$|hnyd|telecom/i.test(host)) accepted.add(url);
       else pending.add(url);
     }
   }

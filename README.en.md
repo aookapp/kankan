@@ -83,3 +83,7 @@ The [update workflow](.github/workflows/update.yml) is scheduled for 23:00 UTC d
 ## Code and data rights
 
 Source code, third-party URLs, logos, guide data and audiovisual content may have different rights holders. Public access alone does not grant redistribution rights. Use and publish only authorized data, respecting provider terms and regional restrictions. Keep private subscription credentials out of public repositories, logs and generated files.
+
+## Household playback results
+
+The [Android app](android/README.md) runs locally by default. To prioritize streams recently played on the selected home network in the HN playlist, deploy the optional [single-household service](server/README.md). Set `KANKAN_HOME_URL` and `KANKAN_HOME_READ_TOKEN` in Actions secrets. Keep the separate write token on the phone and service only. If the service is unavailable, the generator falls back to its original selection rules. The national playlist does not use this data.

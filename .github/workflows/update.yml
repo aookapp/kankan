@@ -24,6 +24,8 @@ jobs:
         env:
           TENCENT_API_URL: ${{ secrets.TENCENT_API_URL }}
           KANKAN_PROBE_TOKEN: ${{ secrets.KANKAN_PROBE_TOKEN }}
+          KANKAN_HOME_URL: ${{ secrets.KANKAN_HOME_URL }}
+          KANKAN_HOME_READ_TOKEN: ${{ secrets.KANKAN_HOME_READ_TOKEN }}
         run: npm run update
       - name: Publish validated files
         run: |

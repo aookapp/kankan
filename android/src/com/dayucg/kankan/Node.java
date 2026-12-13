@@ -18,6 +18,7 @@ final class Node {
     static volatile boolean busy;
     static volatile String status = "";
     static volatile boolean manual;
+    static volatile boolean syncing;
     private static volatile AtomicBoolean stop = new AtomicBoolean();
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("monitor", 0); }
 
@@ -136,24 +137,38 @@ final class Node {
 
     static void cancel() { stop.set(true); }
 
-    static synchronized boolean start(Context context, boolean user, Runnable callback) {
+    static boolean start(Context context, boolean user, Runnable callback) {
+        return start(context, user, false, callback);
+    }
+
+    static synchronized boolean start(Context context, boolean user, boolean syncOnly, Runnable callback) {
         final Context c = context.getApplicationContext();
         if (busy) return false;
         Network n = wifi(c);
         if (n == null || !atHome(c) || (!user && !charging(c))) return false;
+        if (syncOnly && !prefs(c).contains(ReportSync.HOST)) return false;
         manual = user;
+        syncing = syncOnly;
         AtomicBoolean signal = new AtomicBoolean();
         stop = signal;
-        status = "准备播放列表";
+        status = syncOnly ? "正在同步检测结果" : "准备播放列表";
         busy = true;
         new Thread(() -> {
-            String message;
-            try { message = run(c, n, user, signal); }
-            catch (Exception e) { message = "检测中断，已保留完成的记录"; }
-            prefs(c).edit().putString("last", message).putLong("ended", System.currentTimeMillis()).apply();
-            status = message;
-            busy = false;
-            new Handler(Looper.getMainLooper()).post(callback);
+            try {
+                if (syncOnly) {
+                    status = ReportSync.upload(c, n, signal);
+                } else {
+                    String message;
+                    try { message = run(c, n, user, signal); }
+                    catch (Exception e) { message = "检测中断，已保留完成的记录"; }
+                    prefs(c).edit().putString("last", message).putLong("ended", System.currentTimeMillis()).apply();
+                    status = message;
+                }
+            } finally {
+                syncing = false;
+                busy = false;
+                new Handler(Looper.getMainLooper()).post(callback);
+            }
         }, "KankanBatch").start();
         return true;
     }
@@ -194,6 +209,11 @@ final class Node {
             count++;
             if (r.ok) passed++;
             p.edit().putInt("offset", (offset + count) % entries.size()).putString(key, row.toString()).apply();
+        }
+        if (p.contains(ReportSync.HOST) && !signal.get()) {
+            syncing = true;
+            status = "正在同步检测结果";
+            ReportSync.upload(c, n, signal);
         }
         return "完成 " + count + " 条 · " + passed + " 条可播";
     }
