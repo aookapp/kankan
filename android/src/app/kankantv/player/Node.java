@@ -13,8 +13,38 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.*;
 
 final class Node {
-    static final String FEED = "https://example.invalid/playlist.m3u";
-    static final int LIMIT = 20;
+    static boolean tv(Context c) {
+        return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK)
+                == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+                || c.getPackageManager().hasSystemFeature("android.software.leanback");
+    }
+    static String profile(Context c) { Lists.migrate(c); return prefs(c).getString("profile","all"); }
+    static String region(Context c) { return prefs(c).getString("region","00"); }
+    static String carrier(Context c) { return prefs(c).getString("carrier","unknown"); }
+    static String resultKey(Context c,String id) {
+        return "r."+region(c)+"."+carrier(c)+"."+id;
+    }
+    static String offsetKey(Context c) {return "offset."+region(c)+"."+carrier(c)+"."+profile(c);}
+    static List<Catalog.Entry> henan(Context c) { return Lists.one(c,"hn"); }
+    static volatile int current,planned;
+    static String resumeKey(Context c) { return "continue."+offsetKey(c); }
+
+    static int listStamp(List<Catalog.Entry> entries) {
+        int hash=1;
+        for(Catalog.Entry e:entries) hash=31*hash+e.id.hashCode();
+        return hash;
+    }
+    static int remaining(Context c,List<Catalog.Entry> entries) {
+        String key=resumeKey(c);
+        SharedPreferences p=prefs(c);
+        int left=p.getInt(key,0);
+        return left>0 && left<=entries.size() && p.getInt(key+".stamp",0)==listStamp(entries)?left:0;
+    }
+    static List<Catalog.Entry> plan(Context c,List<Catalog.Entry> entries) {
+        int offset=prefs(c).getInt(offsetKey(c),0);
+        int left=remaining(c,entries);
+        return Catalog.select(entries,offset,left>0?left:entries.size());
+    }
     static volatile boolean busy;
     static volatile String status = "";
     static volatile boolean manual;
@@ -26,7 +56,7 @@ final class Node {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
         Network n = cm.getActiveNetwork();
         NetworkCapabilities caps = cm.getNetworkCapabilities(n);
-        return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        return caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || (tv(c) && caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)))
             && !caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
             && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? n : null;
     }
@@ -44,13 +74,14 @@ final class Node {
     }
 
     static boolean atHome(Context c) {
+        if (tv(c)) return wifi(c)!=null;
         String saved = prefs(c).getString("home", "");
         return !saved.isEmpty() && saved.equals(ssid(c));
     }
 
     static boolean charging(Context c) { return c.getSystemService(BatteryManager.class).isCharging(); }
 
-    static AtomicFile file(Context c) { return new AtomicFile(new File(c.getFilesDir(), "channels.m3u")); }
+
 
     static byte[] read(InputStream in) throws IOException {
         if (in == null) throw new IOException();
@@ -73,15 +104,12 @@ final class Node {
     }
 
     static synchronized String ranked(Context c) throws Exception {
-        byte[] bytes;
-        try { bytes = file(c).readFully(); }
-        catch (IOException e) { bytes = read(c.getAssets().open("hn.m3u")); }
-        List<Catalog.Entry> entries = parse(bytes);
-        String header = new String(bytes, StandardCharsets.UTF_8).replace("\uFEFF", "").trim().split("[\\r\\n]", 2)[0];
+        List<Catalog.Entry> entries = load(c);
+        String header = Lists.header(c);
         Map<String, Integer> priority = new HashMap<>();
         SharedPreferences p = prefs(c);
         for (Catalog.Entry e : entries) {
-            JSONObject row = new JSONObject(p.getString("r." + e.id, "{}"));
+            JSONObject row = new JSONObject(p.getString(resultKey(c,e.id), "{}"));
             long age = System.currentTimeMillis() - row.optLong("time");
             if (age >= 0 && age < 7L * 86400000 && row.optBoolean("ok")) {
                 int rate = (row.optInt("passes") + 1) * 100 / (row.optInt("samples") + 2);
@@ -92,47 +120,13 @@ final class Node {
     }
 
     static synchronized List<Catalog.Entry> load(Context c) {
-        try { return parse(file(c).readFully()); }
-        catch (Exception e) {
-            try { return parse(read(c.getAssets().open("hn.m3u"))); }
-            catch (Exception ignored) { return Collections.emptyList(); }
-        }
+        return Lists.active(c);
     }
 
-    static byte[] download(Context c) throws IOException {
-        Network n = wifi(c);
-        if (n == null || !atHome(c)) throw new IOException();
-        HttpURLConnection h = (HttpURLConnection)n.openConnection(new URL(FEED));
-        try {
-            h.setConnectTimeout(10000);
-            h.setReadTimeout(10000);
-            h.setInstanceFollowRedirects(false);
-            if (h.getResponseCode() != 200) throw new IOException();
-            return read(h.getInputStream());
-        } finally { h.disconnect(); }
-    }
-
-    static synchronized void save(Context c, byte[] bytes, boolean imported) throws IOException {
-        if (busy) throw new IOException();
-        store(c, bytes, imported, 0);
-    }
-
-    private static synchronized void store(Context c, byte[] bytes, boolean imported, int offset) throws IOException {
-        List<Catalog.Entry> next = parse(bytes);
-        AtomicFile f = file(c);
-        FileOutputStream out = f.startWrite();
-        try { out.write(bytes); f.finishWrite(out); }
-        catch (IOException e) { f.failWrite(out); throw e; }
-        SharedPreferences p = prefs(c);
-        SharedPreferences.Editor edit = p.edit();
-        Set<String> keep = new HashSet<>();
-        for (Catalog.Entry entry : next) keep.add("r." + entry.id);
-        for (String key : p.getAll().keySet()) {
-            if (key.startsWith("r.") && !keep.contains(key)) edit.remove(key);
-        }
-        edit.putString("source", imported ? "本地导入" : "河南订阅").putBoolean("subscription", !imported)
-            .putLong("updated", System.currentTimeMillis()).putInt("offset", offset % next.size())
-            .putBoolean("stale", false).apply();
+    static synchronized void save(Context c,byte[] bytes,boolean imported) throws IOException {
+        Lists.migrate(c);
+        Lists.save(c,imported ? Lists.localId(c) : "hn",bytes,false);
+        if (imported) prefs(c).edit().putString("profile","custom").apply();
     }
 
     static void cancel() { stop.set(true); }
@@ -146,7 +140,8 @@ final class Node {
         if (busy) return false;
         Network n = wifi(c);
         if (n == null || !atHome(c) || (!user && !charging(c))) return false;
-        if (syncOnly && !prefs(c).contains(ReportSync.HOST)) return false;
+        if (!user && tv(c)) return false;
+        current=planned=0;
         manual = user;
         syncing = syncOnly;
         AtomicBoolean signal = new AtomicBoolean();
@@ -159,7 +154,7 @@ final class Node {
                     status = ReportSync.upload(c, n, signal);
                 } else {
                     String message;
-                    try { message = run(c, n, user, signal); }
+                    try { message = run(c, n, user, signal, Playback::play); }
                     catch (Exception e) { message = "检测中断，已保留完成的记录"; }
                     prefs(c).edit().putString("last", message).putLong("ended", System.currentTimeMillis()).apply();
                     status = message;
@@ -173,34 +168,32 @@ final class Node {
         return true;
     }
 
-    private static String run(Context c, Network n, boolean user, AtomicBoolean signal) throws Exception {
+    interface Player {
+        Playback.Result play(Context c, Network n, String url, AtomicBoolean signal);
+    }
+    static String run(Context c, Network n, boolean user, AtomicBoolean signal, Player player) throws Exception {
         SharedPreferences p = prefs(c);
-        if (!user && p.getBoolean("subscription", false)
-                && System.currentTimeMillis() - p.getLong("updated", 0) >= 86400000L) {
-            status = "刷新河南订阅";
-            try {
-                byte[] bytes = download(c);
-                if (signal.get() || !n.equals(wifi(c)) || !atHome(c) || !charging(c)) return "已停止";
-                if (parse(bytes).size() * 2 < load(c).size()) throw new IOException();
-                store(c, bytes, false, p.getInt("offset", 0));
-            } catch (IOException e) {
-                p.edit().putBoolean("stale", true).apply();
-            }
-        }
+        if (!user && p.getInt(resumeKey(c),0)==0) Lists.autoRefresh(c);
         List<Catalog.Entry> entries = load(c);
         if (entries.isEmpty()) return "没有可用地址，请更新列表";
-        int offset = p.getInt("offset", 0);
-        List<Catalog.Entry> batch = Catalog.select(entries, offset, LIMIT);
-        int count = 0, passed = 0;
+        String cursor=offsetKey(c);
+        int offset = p.getInt(cursor, 0);
+        List<Catalog.Entry> batch = plan(c,entries);
+        String resume=resumeKey(c);
+        int stamp=listStamp(entries);
+        int prior=entries.size()-batch.size();
+        current=prior;
+        planned=entries.size();
+        int count = 0, passed = prior==0 ? 0 : p.getInt(resume+".ok",0);
         for (Catalog.Entry item : batch) {
-            if (signal.get()) return "已停止 · 完成 " + count + " 条";
-            if (!n.equals(wifi(c)) || !atHome(c)) return "家庭 Wi-Fi 已断开";
+            if (signal.get()) return "已停止 · 完成 " + (prior+count) + " 条";
+            if (!n.equals(wifi(c)) || !atHome(c)) return "检测网络已断开";
             if (!user && !charging(c)) return "已停止充电";
-            status = (count + 1) + " / " + batch.size() + "    " + item.name;
-            Playback.Result r = Playback.play(c, n, item.url, signal);
+            status = (prior + count + 1) + " / " + planned + "    " + item.name;
+            Playback.Result r = player.play(c, n, item.url, signal);
             if (signal.get() || !n.equals(wifi(c)) || !atHome(c) || (!user && !charging(c)))
-                return "已停止 · 完成 " + count + " 条";
-            String key = "r." + item.id;
+                return "已停止 · 完成 " + (prior+count) + " 条";
+            String key = resultKey(c,item.id);
             JSONObject row = new JSONObject(p.getString(key, "{}"));
             row.put("samples", row.optInt("samples") + 1);
             row.put("passes", row.optInt("passes") + (r.ok ? 1 : 0));
@@ -208,21 +201,24 @@ final class Node {
             row.put("width", r.width).put("height", r.height).put("time", System.currentTimeMillis());
             count++;
             if (r.ok) passed++;
-            p.edit().putInt("offset", (offset + count) % entries.size()).putString(key, row.toString()).apply();
+            SharedPreferences.Editor save=p.edit().putInt(cursor,(offset+count)%entries.size()).putString(key,row.toString());
+            save.putInt(resume,batch.size()-count).putInt(resume+".stamp",stamp).putInt(resume+".ok",passed);
+            save.apply();
+            current=prior+count;
         }
-        if (p.contains(ReportSync.HOST) && !signal.get()) {
+        if (ReportSync.privateMode(c) && !signal.get()) {
             syncing = true;
             status = "正在同步检测结果";
             ReportSync.upload(c, n, signal);
         }
-        return "完成 " + count + " 条 · " + passed + " 条可播";
+        return "完成 " + (prior+count) + " 条 · " + passed + " 条可播";
     }
 
     static JSONArray report(Context c, List<Catalog.Entry> entries) {
         JSONArray results = new JSONArray();
         SharedPreferences p = prefs(c);
         for (Catalog.Entry entry : entries) {
-            String stored = p.getString("r." + entry.id, null);
+            String stored = p.getString(resultKey(c,entry.id), null);
             if (stored == null) continue;
             try {
                 JSONObject row = new JSONObject(stored);

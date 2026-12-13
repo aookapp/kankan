@@ -22,3 +22,11 @@
 - GET /v1/quality 使用独立只读令牌。服务按地址摘要和毫秒时间去重、按七天滚动统计，返回最近的 2,000 个地址。过期数据在下次写入时清理，停止写入后仍可能留在磁盘。
 - 地址摘要可与已知列表匹配，不是匿名凭据。服务或其反向代理可见网络出口 IP。仅在同意将试播指标发往所选主机后开启。没有原始播放 URL、SSID、频道名、设备序列号或视频文件。
 - 本地运行 `python -B server/test_quality.py -v` 需 Python、OpenSSL 和 Node.js 22+，测试通过临时回环 HTTPS 服务及虚构 URL 验证读写与排序。Windows 可设置 OPENSSL、OPENSSL_CONF 及 KANKAN_TEST_KEYS 指定测试工具和临时证书目录。
+
+## 1.2 社区投稿与省份识别
+
+- GET /v1/region 根据 Cloudflare 转发的出口地址查询本地地区表，仅返回省份代码和运营商估计。没有匹配则尝试区域头或返回未知。接口不接收 GPS 坐标。地区预测会受出口路由影响，需用户核对。
+- POST /v1/community 不需登录，接收 profile、region、carrier、samples。每条记录只允许 6 个质量字段，限制 512 KiB 和每批 2,000 条，同一分组按地址摘要和采样时间去重。每分钟每来源最多 8 次、全服务 120 次。单个 worker 在内存中用每分钟更换的盐计算来源摘要，社区表最多 20 万行。Cloudflare 入口部署时，源站仅允许受信任的隧道连接，禁止公网直接向源站提供转发头。
+- GET /v1/community 要求报表只读令牌，仅返回近七天分组汇总。投稿未经设备认证，不提供用户或设备去重，不驱动家庭订阅排序。家庭写入与读取接口继续使用原有独立凭据。
+- 地区数据来自 [ip2region](https://github.com/lionsoul2014/ip2region/tree/90ffc814a235c539d554a55fa01593769cbecf1f)。运行 `python -B server/region_db.py <缓存目录> <产物目录> --download` 构建省级数据，将 regions.bin 和上游 LICENSE.md 与 region_db.py 一同部署。源文件哈希固定，服务运行时不向第三方发送地址。地区表缺失不会阻断家庭服务。
+- 当采用现有 Cloudflare Tunnel 时，保留隧道和回环服务，无需配置新公网端口或变更其他站点。
