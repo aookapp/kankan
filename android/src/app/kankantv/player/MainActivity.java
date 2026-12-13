@@ -310,7 +310,7 @@ public class MainActivity extends Activity {
         EditText endpoint=new EditText(this);
         endpoint.setHint("https://你的域名");
         endpoint.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        endpoint.setText(prefs.getString(ReportSync.HOST,""));
+        endpoint.setText(prefs.getString(ReportSync.HOST,ReportSync.DEFAULT_ORIGIN));
         endpoint.setSingleLine();
         fields.addView(endpoint,-1,-2);
         EditText secret=new EditText(this);
