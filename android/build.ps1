@@ -42,7 +42,42 @@ function Invoke-AndroidTool([string]$Executable, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$(Split-Path $Executable -Leaf) failed with exit code $LASTEXITCODE" }
 }
 
-$version = ([xml](Get-Content -LiteralPath $manifest -Raw)).manifest.GetAttribute('versionName', 'http://schemas.android.com/apk/res/android')
+function New-KankanBanner([string]$OutputPath, [string]$Label) {
+    Add-Type -AssemblyName System.Drawing.Common
+    $image = [Drawing.Bitmap]::new(320, 180)
+    $canvas = [Drawing.Graphics]::FromImage($image)
+    $bounds = [Drawing.Rectangle]::new(0, 0, 320, 180)
+    $background = [Drawing.Drawing2D.LinearGradientBrush]::new(
+        $bounds, [Drawing.Color]::FromArgb(11, 76, 68), [Drawing.Color]::FromArgb(6, 45, 43), 35.0)
+    $stroke = [Drawing.Pen]::new([Drawing.Color]::FromArgb(112, 235, 193), 6)
+    $font = [Drawing.Font]::new('Microsoft YaHei', 38, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    $format = [Drawing.StringFormat]::new()
+    try {
+        $canvas.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $canvas.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+        $canvas.FillRectangle($background, $bounds)
+        $stroke.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+        $stroke.StartCap = $stroke.EndCap = [Drawing.Drawing2D.LineCap]::Round
+        $canvas.DrawLines($stroke, [Drawing.Point[]]@(
+            [Drawing.Point]::new(35, 91), [Drawing.Point]::new(49, 91), [Drawing.Point]::new(59, 67),
+            [Drawing.Point]::new(72, 113), [Drawing.Point]::new(83, 78), [Drawing.Point]::new(91, 91),
+            [Drawing.Point]::new(107, 91)))
+        $format.Alignment = $format.LineAlignment = [Drawing.StringAlignment]::Center
+        $canvas.DrawString($Label, $font, [Drawing.Brushes]::White, [Drawing.PointF]::new(206, 89), $format)
+        $image.Save($OutputPath, [Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $format.Dispose()
+        $font.Dispose()
+        $stroke.Dispose()
+        $background.Dispose()
+        $canvas.Dispose()
+        $image.Dispose()
+    }
+}
+
+$app = ([xml](Get-Content -LiteralPath $manifest -Raw)).manifest
+$androidNs = 'http://schemas.android.com/apk/res/android'
+$version = $app.GetAttribute('versionName', $androidNs)
 if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected three-part android:versionName in the manifest.' }
 $run = Join-Path $ArtifactsRoot ('builds/android/' + (Get-Date -Format 'yyyyMMdd-HHmmss-ffff'))
 $release = Join-Path $ArtifactsRoot 'releases/android'
@@ -56,11 +91,14 @@ $name = "KankanNode-$version.apk"
 $signed = Join-Path $run $name
 $dest = Join-Path $release $name
 
-Invoke-AndroidTool $aapt @('compile', '--dir', "$PSScriptRoot/res", '-o', "$run/res.zip")
+Copy-Item -LiteralPath "$PSScriptRoot/res" -Destination "$run/res" -Recurse
+New-Item -ItemType Directory -Path "$run/res/drawable-xhdpi" -Force | Out-Null
+New-KankanBanner "$run/res/drawable-xhdpi/tv_banner.png" $app.application.GetAttribute('label', $androidNs)
+Invoke-AndroidTool $aapt @('compile', '--dir', "$run/res", '-o', "$run/res.zip")
 $link = @('link', '-I', $androidJar, '--manifest', $manifest, '--java', "$run/generated",
           '--min-sdk-version', '26', '--target-sdk-version', '35', '-o', $unsigned)
 $assetDir = New-Item -ItemType Directory -Path "$run/assets"
-Copy-Item -LiteralPath "$repo/hn.m3u" -Destination "$assetDir/hn.m3u"
+Copy-Item -LiteralPath "$repo/hn.m3u", "$repo/cn.m3u" -Destination $assetDir.FullName
 $link += @('-A', $assetDir.FullName)
 Invoke-AndroidTool $aapt ($link + "$run/res.zip")
 

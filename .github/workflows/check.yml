@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'scripts/**'
+      - 'android/**'
+      - 'server/**'
       - 'tests/**'
       - 'package*.json'
       - '.github/workflows/**'
@@ -25,6 +27,25 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run validate
+  mobile-and-reports:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test community and household reports locally
+        run: |
+          node --check server/report.js
+          python3 -B -m unittest discover -s server -p 'test_*.py' -v
+      - name: Check both Android playlist assets
+        run: |
+          javac --release 8 -encoding UTF-8 -d "$RUNNER_TEMP" android/src/com/dayucg/kankan/Catalog.java android/tests/CatalogTest.java
+          for file in hn.m3u cn.m3u; do
+            java -cp "$RUNNER_TEMP" com.dayucg.kankan.CatalogTest "$file"
+          done
   service:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

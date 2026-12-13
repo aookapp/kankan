@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import shutil
+import sqlite3
 import ssl
 import subprocess
 import tempfile
@@ -11,6 +12,7 @@ import threading
 import time
 import unittest
 import urllib.request
+from unittest.mock import patch
 from pathlib import Path
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 from quality import Store, WINDOW
@@ -72,6 +74,130 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(self.request()[1]["samples"], [dict(self.item, samples=2, passes=1)])
         self.assertEqual(self.service.summary(self.now+WINDOW+1)["samples"], [])
 
+    def community(self, payload=None, token=None, ip="203.0.113.5", route="/v1/community",
+                  method=None, **headers):
+        raw = json.dumps(payload).encode() if payload is not None else b""
+        env = dict(PATH_INFO=route, REQUEST_METHOD=method or ("POST" if raw else "GET"),
+                   CONTENT_TYPE="application/json", CONTENT_LENGTH=str(len(raw)), **headers)
+        if ip:
+            env["HTTP_CF_CONNECTING_IP"] = ip
+        if token:
+            env["HTTP_AUTHORIZATION"] = "Bearer " + token
+        env["wsgi.input"] = io.BytesIO(raw)
+        results = []
+        response = self.service(env, lambda s, h: results.append(int(s.split()[0])))
+        return results[0], json.loads(response[0])
+
+    def batch(self, **overrides):
+        return {"profile": "hn", "region": "41", "carrier": "mobile",
+                "samples": [self.item], **overrides}
+
+    def test_region_only_uses_valid_cloudflare_address_for_offline_lookup(self):
+        with patch("quality.lookup", return_value=("41", "mobile")) as local:
+            self.assertEqual(self.community(route="/v1/region", HTTP_CF_IPCOUNTRY="CN",
+                                            HTTP_CF_REGION_CODE="HN"),
+                             (200, {"region": "41", "carrier": "mobile"}))
+            local.assert_called_once_with("203.0.113.5")
+        with patch("quality.lookup", return_value=("00", "telecom")):
+            self.assertEqual(self.community(route="/v1/region", HTTP_CF_IPCOUNTRY="CN",
+                                            HTTP_CF_REGION_CODE="GD"),
+                             (200, {"region": "44", "carrier": "telecom"}))
+        with patch("quality.lookup", return_value=("bad", "unexpected")) as local:
+            self.assertEqual(self.community(route="/v1/region")[1], {"region": "00", "carrier": "unknown"})
+            local.reset_mock()
+            for ip in [None, "malformed", "203.0.113.1, 203.0.113.2"]:
+                self.assertEqual(self.community(route="/v1/region", ip=ip,
+                                                HTTP_X_FORWARDED_FOR="203.0.113.2")[1],
+                                 {"region": "00", "carrier": "unknown"})
+            local.assert_not_called()
+        with patch("quality.lookup", side_effect=OSError):
+            self.assertEqual(self.community(route="/v1/region", HTTP_CF_IPCOUNTRY="HK")[1],
+                             {"region": "81", "carrier": "unknown"})
+
+    @patch("quality.lookup", None)
+    def test_region_returns_only_coarse_code(self):
+        cases = [("CN", "HA", "41"), ("cn", "cn-hn", "43"), ("CN", "CN-41", "41"),
+                 ("CN", "65", "65"), ("CN", "HI", "46"), ("CN", "TW", "71"),
+                 ("TW", "TPE", "71"), ("HK", "", "81"), ("MO", "", "82"),
+                 ("CN", "99", "00"), ("CN", "", "00"), ("", "HA", "00"),
+                 ("US", "41", "00"), ("XX", "HN", "00"), ("T1", "", "00")]
+        for country, region, expected in cases:
+            self.assertEqual(self.community(route="/v1/region", HTTP_CF_IPCOUNTRY=country,
+                                            HTTP_CF_REGION_CODE=region),
+                             (200, {"region": expected, "carrier": "unknown"}))
+        self.assertEqual(self.community(route="/v1/region"), (200, {"region": "00", "carrier": "unknown"}))
+        self.assertEqual(self.community(route="/v1/region", method="POST")[0], 405)
+
+    def test_public_reports_do_not_change_household_quality(self):
+        self.assertEqual(self.community(self.batch()), (200, {"accepted": 1}))
+        self.assertEqual(self.community(self.batch()), (200, {"accepted": 0}))
+        self.assertEqual(self.request(), (200, {"samples": []}))
+        self.assertEqual(self.community()[0], 401)
+        self.assertEqual(self.community(token=self.write)[0], 401)
+        self.assertEqual(self.community(method="DELETE")[0], 405)
+        self.assertEqual(self.community(self.batch(), route="/v1/report")[0], 401)
+        self.assertEqual(self.request([self.item]), (200, {"accepted": 1}))
+        self.assertEqual(self.community(token=self.read), (200, {"groups": [
+            dict(profile="hn", region="41", carrier="mobile", addresses=1, latestOk=1,
+                 samples=1, passes=1, time=self.now)]}))
+
+    def test_group_dimensions_and_latest_sample(self):
+        failed = dict(self.item, time=self.now + 1, ok=False, firstMs=-1, width=0, height=0)
+        other = dict(self.item, id="b"*64)
+        self.assertEqual(self.community(self.batch(samples=[failed, self.item, other, other])),
+                         (200, {"accepted": 3}))
+        for change in (dict(profile="cn"), dict(profile="custom"), dict(profile="all"),
+                       dict(region="00"), dict(carrier="unicom"), dict(carrier="unknown")):
+            self.assertEqual(self.community(self.batch(**change)), (200, {"accepted": 1}))
+        groups = self.community(token=self.read)[1]["groups"]
+        self.assertEqual(len(groups), 7)
+        self.assertEqual(groups[0], dict(profile="hn", region="41", carrier="mobile",
+                                       addresses=2, latestOk=1, samples=3, passes=2, time=self.now+1))
+
+    def test_public_batch_strict_whitelist(self):
+        for i, bad in enumerate([dict(profile="local"), dict(region="99"), dict(region=41),
+                                 dict(region=["41"]), dict(carrier="foo"), dict(ssid="private"),
+                                 dict(samples=[]), dict(samples=[self.item]*2001),
+                                 dict(samples=[self.item, dict(self.item, url="private")]),
+                                 dict(samples=[dict(self.item, width=-1)])]):
+            self.assertEqual(self.community(self.batch(**bad), ip=f"203.0.113.{i+1}")[0], 400)
+        self.assertEqual(self.community(self.batch(samples=[self.item]*4000))[0], 413)
+        self.assertEqual(self.community(token=self.read)[1], {"groups": []})
+
+    def test_rate_limits_rotate_without_affecting_private_endpoints(self):
+        with patch("quality.time.monotonic", return_value=60) as clock:
+            for _ in range(8):
+                self.assertEqual(self.community(self.batch())[0], 200)
+            self.assertEqual(self.community(self.batch())[0], 429)
+            self.assertEqual(self.community(self.batch(), ip="203.0.113.6")[0], 200)
+            limit = self.service.community_limit
+            keys = list(limit.counts)
+            self.assertTrue(all(isinstance(key, bytes) and len(key) == 32 for key in keys))
+            for i in range(111):
+                self.assertTrue(limit.allow({"HTTP_CF_CONNECTING_IP": f"2001:db8::{i:x}"}))
+            self.assertEqual(self.community(self.batch(), ip=None)[0], 429)
+            self.assertEqual(self.community(token=self.read)[0], 200)
+            self.assertEqual(self.request([self.item])[0], 200)
+            clock.return_value = 120
+            self.assertEqual(self.community(self.batch())[0], 200)
+            self.assertNotIn(keys[0], limit.counts)
+            self.assertEqual(len(limit.counts), 1)
+
+    def test_capacity_rollback_and_seven_day_cleanup(self):
+        with patch("quality.MAX_COMMUNITY_ROWS", 2):
+            self.assertEqual(self.community(self.batch())[0], 200)
+            self.assertEqual(self.community(self.batch(samples=[dict(self.item, id=x*64)
+                                                for x in "ef"]))[0], 429)
+            self.assertEqual(self.community(token=self.read)[1]["groups"][0]["samples"], 1)
+            self.assertEqual(self.community(self.batch(region="11"))[0], 200)
+            self.assertEqual(self.community(self.batch()), (200, {"accepted": 0}))
+            self.assertEqual(self.request([self.item])[0], 200)
+            self.assertEqual(self.service.community_summary(self.now + WINDOW + 1), {"groups": []})
+            with sqlite3.connect(self.db) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM community").fetchone()[0], 0)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM samples").fetchone()[0], 1)
+            db.close()
+
     def test_https_roundtrip(self):
         # Disposable loopback certificate and synthetic data. No external service required.
         with tempfile.TemporaryDirectory(dir=os.environ.get("KANKAN_TEST_KEYS")) as td:
@@ -98,6 +224,17 @@ class QualityTests(unittest.TestCase):
                         headers={"Content-Type":"application/json", "Authorization":"Bearer "+self.write})
                     with client.open(req, timeout=5) as res:
                         self.assertEqual(json.load(res), {"accepted": 1})
+                    public = urllib.request.Request(base + "/v1/community",
+                        data=json.dumps(self.batch()).encode(), headers={"Content-Type": "application/json"})
+                    with client.open(public, timeout=5) as res:
+                        self.assertEqual(json.load(res), {"accepted": 1})
+                    private = urllib.request.Request(base + "/v1/community",
+                        headers={"Authorization": "Bearer " + self.read})
+                    with client.open(private, timeout=5) as res:
+                        self.assertEqual(json.load(res)["groups"][0]["latestOk"], 1)
+                    with client.open(base + "/v1/region", timeout=5) as res:
+                        self.assertEqual(json.load(res), {"region": "00", "carrier": "unknown"})
+                        self.assertEqual(res.getheader("Cache-Control"), "no-store")
                     script = """
                       const { loadHomeQuality, homeCandidates } = require('./scripts/home-quality');
                       (async () => {

@@ -40,7 +40,7 @@ public final class Playback {
             this.reason = reason;
         }
 
-        private static Result failed(String reason) {
+        static Result failed(String reason) {
             return new Result(false, -1, 0, 0, reason);
         }
     }
@@ -73,7 +73,7 @@ public final class Playback {
 
     public static Result play(Context context, Network network, String url, AtomicBoolean cancelled) {
         if (!Catalog.isPublicUrl(url)) return Result.failed("不支持的地址");
-        if (network == null) return Result.failed("无可用 Wi-Fi");
+        if (network == null) return Result.failed("无可用网络");
         if (cancelled.get()) return Result.failed("已取消");
         return new Playback(context, network, cancelled).run(url);
     }
@@ -81,7 +81,7 @@ public final class Playback {
     private boolean connected() {
         if (manager == null || !wifi.equals(manager.getActiveNetwork())) return false;
         NetworkCapabilities caps = manager.getNetworkCapabilities(wifi);
-        return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        return caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
                 && !caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
                 && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN);
     }
@@ -102,7 +102,7 @@ public final class Playback {
         try {
             while (!cancelled.get()) {
                 if (SystemClock.elapsedRealtime() - started >= TIMEOUT_MS) return Result.failed("试播超时");
-                if (!connected()) return Result.failed("Wi-Fi 已切换");
+                if (!connected()) return Result.failed("网络已切换");
                 if (done.await(150, TimeUnit.MILLISECONDS)) return result;
             }
             return Result.failed("已取消");
@@ -170,7 +170,7 @@ public final class Playback {
     private URL read(URL url, Sample s, boolean init) throws IOException {
         while (++requests <= 8) {
             checkTime();
-            if (!connected()) throw new Failure("Wi-Fi 已切换");
+            if (!connected()) throw new Failure("网络已切换");
             if (!Catalog.isPublicUrl(url.toString()) || url.getUserInfo() != null)
                 throw new Failure("不支持的地址");
             for (InetAddress address : wifi.getAllByName(url.getHost())) {
