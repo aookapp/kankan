@@ -1,0 +1,42 @@
+name: Check Kankan
+on:
+  pull_request:
+  push:
+    paths:
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/**'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run validate
+  service:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify remote authentication without sending streams
+        env:
+          TENCENT_API_URL: ${{ secrets.TENCENT_API_URL }}
+          KANKAN_PROBE_TOKEN: ${{ secrets.KANKAN_PROBE_TOKEN }}
+        run: node scripts/remote-check.js

@@ -1,15 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const { normalize, createMatcher } = require('./playlist');
+const { validateGuide } = require('./validate');
+const { SaxesParser } = require('saxes');
 
-// ==========================================
-// ⚙️ EPG 超级控制面板
-// ==========================================
-
-const AUTHOR_NAME = "aook";          // 1. 修改作者名
-const INCLUDE_YESTERDAY = false;     // 2. 是否保留昨天的数据？(true 保留，false 排除以极速加载)
-
-// 3. 广告屏蔽词典 (支持正则，发现新的广告随时往这里面加)
+const AUTHOR_NAME = "aook";
+const INCLUDE_YESTERDAY = false;
+const converter = require('opencc-js').Converter({ from: 't', to: 'cn' });
 const AD_KEYWORDS = [
   /由[a-zA-Z0-9\.\/:-_]+提供节目单服务/gi,  // 拦截如 "由https://epg...提供"
   /欢迎使用.*?/gi,
@@ -17,18 +15,6 @@ const AD_KEYWORDS = [
   /更多节目请访问.*?/gi
 ];
 
-// 4. 引入简繁转换库 (自动将繁体转为简体)
-let converter = (text) => text; // 默认原样输出
-try {
-  const OpenCC = require('opencc-js');
-  converter = OpenCC.Converter({ from: 't', to: 'cn' });
-} catch (e) {
-  console.log("⚠️ 未检测到 opencc-js 库，跳过简繁转换。请确保在 workflow 中运行了 npm install opencc-js");
-}
-
-// ==========================================
-
-// --- 1. EPG 源配置 ---
 const TASKS = [
   { url: "https://epg.aptv.app/xml", ua: "AptvPlayer/1.2.5(iPhone)" },
   { url: "http://exml.51zmt.top:11111/download2.php?f=e.xml.gz", ua: "Mozilla/5.0" },
@@ -40,184 +26,204 @@ const TASKS = [
 
 ];
 
-// --- 2. 读取并解析模板 ---
 const TEMPLATE_PATH = path.join(__dirname, 'template.txt');
-const templateChannels = new Map();
-
-function initTemplate() {
-  if (!fs.existsSync(TEMPLATE_PATH)) {
-    console.error("找不到 template.txt 文件，请先创建！");
-    process.exit(1);
-  }
-  const lines = fs.readFileSync(TEMPLATE_PATH, 'utf-8').split('\n');
+function initTemplate(template) {
+  const templateChannels = new Map();
+  const lines = template.split('\n');
   for (let line of lines) {
     line = line.trim();
     if (!line || line.startsWith('#') || line.startsWith('//')) continue;
-    let key = line.toLowerCase().replace(/[-_ 　]/g, '');
+    const key = normalize(line);
     templateChannels.set(key, line);
   }
   console.log(`成功加载模板，共 ${templateChannels.size} 个目标频道。`);
+  return templateChannels;
 }
 
-function matchChannel(epgName) {
-  let clean = epgName.toLowerCase().replace(/[-_ 　]/g, '');
-  if (templateChannels.has(clean)) return clean;
-  
-  let cleanNoSuffix = clean.replace(/hd|fhd|1080p|1080i|720p|超清|高清/g, '');
-  if (templateChannels.has(cleanNoSuffix)) return cleanNoSuffix;
-  
-  for (const key of templateChannels.keys()) {
-    if (clean.startsWith(key) || cleanNoSuffix.startsWith(key)) {
-      if (key.match(/cctv\d+$/) && clean.match(new RegExp(`^${key}\\d`))) continue;
-      return key;
-    }
-  }
-  return null;
+const MINUTE_MS = 60_000;
+const BEIJING_OFFSET = 8 * 60;
+
+function beijingDate(timestamp) {
+  return new Date(timestamp + BEIJING_OFFSET * MINUTE_MS)
+    .toISOString().slice(0, 10).replaceAll('-', '');
 }
 
-// --- 3. 动态生成有效日期范围 (加入控制开关) ---
-function getValidDates() {
+function getValidDates(now = new Date(), includeYesterday = INCLUDE_YESTERDAY) {
   const dates = new Set();
-  const now = new Date();
-  const beijingTime = new Date(now.getTime() + (now.getTimezoneOffset() * 60000) + (8 * 3600000));
-  
-  // 根据顶部开关决定是从昨天(-1)开始，还是从今天(0)开始
-  const startOffset = INCLUDE_YESTERDAY ? -1 : 0; 
-
-  // 保留到后天(2)
-  for (let i = startOffset; i <= 1; i++) {
-    const d = new Date(beijingTime.getTime() + i * 86400000);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    dates.add(`${yyyy}${mm}${dd}`);
+  for (let i = includeYesterday ? -1 : 0; i <= 1; i++) {
+    dates.add(beijingDate(now.getTime() + i * 86_400_000));
   }
   return dates;
 }
 
-const VALID_DATES = getValidDates();
+// 常用 XMLTV 时间格式。没有时区的本地节目源沿用北京时间。
+function programmeDate(start) {
+  const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*(?:([+-])(\d{2})(\d{2})|(Z|UTC|GMT))?$/i.exec(start.trim());
+  if (!match) return null;
+  const [, y, m, d, hour, min, sec = '00', sign, zh, zm, utc] = match;
+  const time = Date.UTC(+y, +m - 1, +d, +hour, +min, +sec);
+  // Date.UTC 会自动滚动无效日期，例如 2 月 30 日。
+  const expected = [y, m, d].join('-') + 'T' + [hour, min, sec].join(':');
+  if (new Date(time).toISOString().slice(0, 19) !== expected) return null;
+  let offset = utc ? 0 : BEIJING_OFFSET;
+  if (sign) {
+    if (+zh > 23 || +zm > 59) return null;
+    offset = (sign === '-' ? -1 : 1) * (+zh * 60 + +zm);
+  }
+  return beijingDate(time - offset * MINUTE_MS);
+}
 
-// --- 4. 抓取与解压逻辑 ---
 async function fetchAndDecompress(task) {
-  console.log(`正在请求 EPG: ${task.url}`);
+
   try {
-    const res = await fetch(task.url, { headers: { "User-Agent": task.ua }, timeout: 15000 });
+    const res = await fetch(task.url, { headers: { "User-Agent": task.ua }, signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    
+
     const arrayBuffer = await res.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    
+
     if (buffer[0] === 0x1f && buffer[1] === 0x8b) {
-      return zlib.gunzipSync(buffer).toString('utf-8');
+      return zlib.gunzipSync(buffer, { maxOutputLength: 128 * 1024 * 1024 }).toString('utf-8');
     } else {
       return buffer.toString('utf-8');
     }
   } catch (err) {
-    console.error(` ❌ 失败: ${err.message}`);
+    console.error('EPG source unavailable', err.name);
     return null;
   }
 }
 
-// --- 清洗节目内容函数 (去广告 + 繁转简) ---
 function cleanContent(content) {
   let cleaned = content;
-  // 1. 繁体转简体
+
   cleaned = converter(cleaned);
-  // 2. 移除广告
+
   for (const regex of AD_KEYWORDS) {
     cleaned = cleaned.replace(regex, '');
   }
   return cleaned;
 }
 
-// --- 5. 核心合并与按天互补逻辑 ---
-async function main() {
-  initTemplate();
-  console.log(`当前允许保留的节目日期:`, Array.from(VALID_DATES));
+function escapeXml(value) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
 
-  const fulfilledChannels = new Set(); 
-  const fulfilledChannelDates = new Set(); 
-  const outputChannels = []; 
-  const outputProgrammes = []; 
-  
-  const targetFulfillmentCount = templateChannels.size * VALID_DATES.size;
+function openTag(name, attributes) {
+  const attrs = Object.keys(attributes).sort()
+    .map(key => ` ${key}="${escapeXml(attributes[key])}"`).join('');
+  return `<${name}${attrs}>`;
+}
+
+// 每个源独立解析。只有读完整份 XMLTV 后才会占用对应的频道日期。
+// XMLTV 的 channel 在 programme 前。只保存匹配的节目，避免为整份源构造 DOM。
+function parseSource(xml, { templateChannels, matchChannel, validDates, fulfilledChannelDates }) {
+  const parser = new SaxesParser();
+  const idMap = new Map();
+  const days = new Set();
+  const channels = new Set();
+  const programmes = new Set();
+  let depth = 0;
+  let channelId;
+  let displayName;
+  let programme;
+
+  parser.on('opentag', ({ name, attributes }) => {
+    depth++;
+    if (depth === 1 && name !== 'tv') throw new Error('Expected XMLTV root');
+    if (depth === 2 && name === 'channel') channelId = attributes.id;
+    if (depth === 3 && channelId && name === 'display-name') displayName = '';
+    if (depth === 2 && name === 'programme') {
+      const key = idMap.get(attributes.channel);
+      if (!key || !attributes.start) return;
+      const date = programmeDate(attributes.start);
+      const day = `${key}_${date}`;
+      if (!validDates.has(date) || fulfilledChannelDates.has(day)) return;
+      const tag = openTag(name, { ...attributes, channel: templateChannels.get(key) });
+      programme = { key, day, tag, body: '', hasTitle: false };
+    } else if (programme) {
+      if (depth === 3 && name === 'title') programme.inTitle = true;
+      programme.body += openTag(name, attributes);
+    }
+  });
+
+  function text(value) {
+    if (displayName !== undefined) displayName += value;
+    if (programme) {
+      const cleaned = value.trim() ? cleanContent(value) : value;
+      if (programme.inTitle && cleaned.trim()) programme.hasTitle = true;
+      programme.body += escapeXml(cleaned);
+    }
+  }
+  parser.on('text', text);
+  parser.on('cdata', text);
+  parser.on('closetag', ({ name }) => {
+    if (depth === 3 && displayName !== undefined && name === 'display-name') {
+      const key = matchChannel(displayName.trim());
+      if (key && !idMap.has(channelId)) idMap.set(channelId, key);
+      displayName = undefined;
+    }
+    if (depth === 2 && name === 'channel') channelId = undefined;
+    if (programme && depth > 2) {
+      if (depth === 3 && name === 'title') programme.inTitle = false;
+      programme.body += `</${name}>`;
+    }
+    if (depth === 2 && programme) {
+      if (programme.hasTitle) {
+        const { key, day, tag, body } = programme;
+        channels.add(key);
+        days.add(day);
+        programmes.add(`  ${tag}\n${body.trim()}\n  </programme>`);
+      }
+      programme = undefined;
+    }
+    depth--;
+  });
+  parser.write(xml).close();
+  return { channels, days, programmes };
+}
+
+async function main({
+  now = new Date(),
+  load = fetchAndDecompress,
+  write = fs.writeFileSync,
+  template = fs.readFileSync(TEMPLATE_PATH, 'utf8'),
+} = {}) {
+  const validDates = getValidDates(now);
+  const templateChannels = initTemplate(template);
+  const matchChannel = createMatcher(templateChannels, {});
+  console.log(`当前允许保留的节目日期:`, Array.from(validDates));
+
+  const fulfilledChannels = new Set();
+  const fulfilledChannelDates = new Set();
+  const outputChannels = [];
+  const outputProgrammes = [];
+
+  const targetFulfillmentCount = templateChannels.size * validDates.size;
 
   for (const task of TASKS) {
     if (fulfilledChannelDates.size >= targetFulfillmentCount) break;
 
-    const xmlText = await fetchAndDecompress(task);
-    if (!xmlText) continue;
-
-    const sourceIdMap = new Map(); 
-
-    const channelRegex = /<channel\s+id="([^"]+)">([\s\S]*?)<\/channel>/g;
-    for (const match of xmlText.matchAll(channelRegex)) {
-      const originalId = match[1];
-      const nameMatch = match[2].match(/<display-name[^>]*>([^<]+)<\/display-name>/i);
-      
-      if (nameMatch) {
-        const epgChannelName = nameMatch[1].trim();
-        const matchedKey = matchChannel(epgChannelName);
-        if (matchedKey) sourceIdMap.set(originalId, matchedKey);
-      }
+    let source;
+    try {
+      const xmlText = await load(task);
+      if (!xmlText) continue;
+      source = parseSource(xmlText, { templateChannels, matchChannel, validDates, fulfilledChannelDates });
+    } catch (error) {
+      console.warn('跳过无效节目源', error.name);
+      continue;
     }
-
-    if (sourceIdMap.size === 0) continue;
-
-    let programmesAdded = 0;
-    let programmesIgnored = 0; 
-    const datesAddedThisSource = new Set(); 
-
-    const progRegex = /<programme\s+([^>]+)>([\s\S]*?)<\/programme>/g;
-    for (const match of xmlText.matchAll(progRegex)) {
-      const attrs = match[1];
-      let innerContent = match[2];
-      
-      const startMatch = attrs.match(/start="(\d{8})/);
-      if (!startMatch) continue;
-      const progDate = startMatch[1]; 
-
-      if (!VALID_DATES.has(progDate)) {
-        programmesIgnored++;
-        continue; 
-      }
-
-      const channelIdMatch = attrs.match(/channel="([^"]+)"/i);
-      if (!channelIdMatch) continue;
-      const originalId = channelIdMatch[1];
-        
-      if (sourceIdMap.has(originalId)) {
-        const matchedKey = sourceIdMap.get(originalId);
-        const fulfillmentKey = `${matchedKey}_${progDate}`; 
-        
-        if (fulfilledChannelDates.has(fulfillmentKey)) continue;
-
-        datesAddedThisSource.add(fulfillmentKey);
-        const templateName = templateChannels.get(matchedKey);
-        
-        const newAttrs = attrs.replace(`channel="${originalId}"`, `channel="${templateName}"`);
-        
-        // ★ 对节目内容进行过滤：繁转简 + 剔除广告
-        innerContent = cleanContent(innerContent);
-        
-        outputProgrammes.push(`  <programme ${newAttrs}>\n${innerContent}\n  </programme>`);
-        
-        fulfilledChannels.add(matchedKey);
-        programmesAdded++;
-      }
-    }
-
-    datesAddedThisSource.forEach(key => fulfilledChannelDates.add(key));
-
-    console.log(` ✅ 提取 ${datesAddedThisSource.size} 组有效频道的单日数据，共 ${programmesAdded} 条节目 (过滤掉 ${programmesIgnored} 条)。`);
+    for (const key of source.channels) fulfilledChannels.add(key);
+    for (const day of source.days) fulfilledChannelDates.add(day);
+    for (const item of source.programmes) outputProgrammes.push(item);
+    console.log(`提取 ${source.days.size} 组频道日期，共 ${source.programmes.size} 条节目。`);
   }
 
   for (const matchedKey of fulfilledChannels) {
-    const templateName = templateChannels.get(matchedKey);
+    const templateName = escapeXml(templateChannels.get(matchedKey));
     outputChannels.push(`  <channel id="${templateName}">\n    <display-name lang="zh">${templateName}</display-name>\n  </channel>`);
   }
 
-  // ★ 作者名已替换为你专属的 aook
   const finalXml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE tv SYSTEM "xmltv.dtd">
 <tv generator-info-name="${AUTHOR_NAME}" generator-info-url="https://github.com">
@@ -225,10 +231,21 @@ ${outputChannels.join('\n')}
 ${outputProgrammes.join('\n')}
 </tv>`;
 
-  fs.writeFileSync('epg.xml', finalXml);
-  
-  console.log(`\n🎉 EPG 聚合完成！共收录 ${fulfilledChannels.size}/${templateChannels.size} 个频道。`);
-  console.log(`生成文件大小: ${(finalXml.length / 1024 / 1024).toFixed(2)} MB`);
+  if (!outputProgrammes.length) {
+    throw new Error('没有有效节目，保留原有 epg.xml。');
+  }
+  validateGuide(finalXml);
+  write('epg.xml', finalXml);
+
+  console.log(`\nEPG 聚合完成！共收录 ${fulfilledChannels.size}/${templateChannels.size} 个频道。`);
+  console.log(`生成文件大小: ${(Buffer.byteLength(finalXml) / 1024 / 1024).toFixed(2)} MB`);
 }
 
-main();
+if (require.main === module) {
+  main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { getValidDates, programmeDate, main };
