@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>家庭试播报告 · 看看检测</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:990px;padding:40px 18px;background:#f3f7f5;color:#123d35;font:15px/1.6 system-ui,sans-serif}
+header,form,section{display:flex;align-items:center;gap:12px}header{justify-content:space-between}
+h1{font-size:clamp(22px,4vw,32px);margin:0}header small{color:#087861;font-weight:700;letter-spacing:.16em}
+p{color:#4c6763}input,button{font:inherit;border-radius:10px;padding:11px;border:1px solid #d1dedb}input{flex:1;min-width:0}
+button{background:#087861;color:white;border:0;padding-inline:20px;cursor:pointer}button:disabled{opacity:.65}
+section{margin:22px 0;gap:0;border-radius:18px;background:#103d36;color:white;padding:20px 14px}
+section div{flex:1;text-align:center;font-size:13px}strong{display:block;color:#8beac3;font:600 clamp(22px,5vw,36px) system-ui}
+article{overflow:auto;background:white;border-radius:16px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:12px;border-bottom:1px solid #edf1ef}th{font-size:13px;color:#53716b}td:first-child{font-family:monospace}
+.good{color:#047957}.miss{color:#a65f0e}[hidden]{display:none}
+</style>
+<header><h1>家庭试播报告</h1><small>KANKAN</small></header>
+<p>最近 7 天的地址样本。通过率按已同步试播次数计算，不代表观看人数。</p>
+<form id="query"><input id="key" type="password" placeholder="只读令牌" aria-label="只读令牌" required autocomplete="off"><button>查看报告</button></form>
+<p role="status" id="state">令牌仅用于本次查询。时间按浏览器所在时区显示。</p>
+<main hidden>
+<section><div>已测地址<strong></strong></div><div>最近可播<strong></strong></div><div>试播通过率<strong></strong></div></section>
+<article><table><thead><tr><th>地址摘要</th><th>最近结果</th><th>通过次数</th><th>首帧含取样</th><th>分辨率</th><th>最近试播</th></tr></thead><tbody></tbody></table></article>
+</main>
+<script src="/report.js"></script>
+</html>

@@ -72,4 +72,40 @@ public class NodeTest {
         assertFalse(Node.report(ctx,entries).toString().contains("example.org"));
         assertEquals(entries.get(1).id,Catalog.parse(Node.ranked(ctx)).get(0).id);
     }
+
+    @Test public void syncIsOptInAndOnlyAcceptsHttpsOrigins() {
+        Context ctx=RuntimeEnvironment.getApplication();
+        assertFalse(Node.prefs(ctx).contains(ReportSync.HOST));
+        assertFalse(Node.start(ctx,true,true,()->{}));
+        assertEquals("https://example.org:9443",ReportSync.origin("https://example.org:9443/"));
+        for(String bad:new String[]{"http://example.org","https://user@example.org","https://example.org/x",
+                "https://example.org?query","https://example.org#token","https://example.org:0","relative"}) {
+            assertThrows(IllegalArgumentException.class,()->ReportSync.origin(bad));
+        }
+    }
+
+    @Test public void syncPayloadOnlyIncludesRecentQualityFields() throws Exception {
+        Context ctx=RuntimeEnvironment.getApplication();
+        long now=System.currentTimeMillis();
+        java.util.List<Catalog.Entry> feeds=Catalog.parse("#EXTM3U\n#EXTINF:-1,PrivateChannel\nhttps://example.org/live\n"+
+            "#EXTINF:-1,Other\nhttps://example.org/other\n#EXTINF:-1,Stale\nhttps://example.org/stale\n");
+        assertEquals("139b4f435dd98910a9212c5c9c0623706d0767bd7d502116ff3298511b5a89c6",feeds.get(0).id);
+        Node.prefs(ctx).edit().putString("home","PrivateWifi")
+            .putString("r."+feeds.get(0).id,new org.json.JSONObject().put("time",now)
+                .put("ok",true).put("firstMs",500).put("width",1280).put("height",720)
+                .put("reason","PrivateReason").put("ssid","PrivateWifi").put("url",feeds.get(0).url).toString())
+            .putString("r."+feeds.get(1).id,new org.json.JSONObject().put("time",now).put("ok",false).toString())
+            .putString("r."+feeds.get(2).id,new org.json.JSONObject().put("time",now-7L*86400000).put("ok",false).toString())
+            .commit();
+        org.json.JSONObject payload=ReportSync.payload(Node.prefs(ctx),feeds,now);
+        assertEquals(1,payload.length());
+        org.json.JSONArray samples=payload.getJSONArray("samples");
+        assertEquals(2,samples.length());
+        assertEquals(6,samples.getJSONObject(0).length());
+        assertEquals(500,samples.getJSONObject(0).getInt("firstMs"));
+        assertEquals(-1,samples.getJSONObject(1).getInt("firstMs"));
+        assertFalse(payload.toString().contains("Private"));
+        assertFalse(payload.toString().contains("example.org"));
+        assertEquals(payload.toString(),ReportSync.payload(Node.prefs(ctx),feeds,now).toString());
+    }
 }
