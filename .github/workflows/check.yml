@@ -40,3 +40,20 @@ jobs:
           TENCENT_API_URL: ${{ secrets.TENCENT_API_URL }}
           KANKAN_PROBE_TOKEN: ${{ secrets.KANKAN_PROBE_TOKEN }}
         run: node scripts/remote-check.js
+      - name: Verify household report access
+        env:
+          KANKAN_HOME_URL: ${{ secrets.KANKAN_HOME_URL }}
+          KANKAN_HOME_READ_TOKEN: ${{ secrets.KANKAN_HOME_READ_TOKEN }}
+        run: |
+          node <<'JS'
+          const { loadHomeQuality } = require('./scripts/home-quality');
+          const { KANKAN_HOME_URL: url, KANKAN_HOME_READ_TOKEN: token } = process.env;
+          if (!url && !token) {
+            console.log('Household ranking disabled');
+          } else {
+            loadHomeQuality(process.env, fetch, () => {
+              throw new Error('Household report unavailable');
+            }).then(scores => console.log('Household report verified, eligible streams:', scores.size))
+              .catch(() => { console.error('Household report check failed'); process.exitCode = 1; });
+          }
+          JS
