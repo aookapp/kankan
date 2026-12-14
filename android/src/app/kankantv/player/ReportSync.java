@@ -114,6 +114,7 @@ final class ReportSync {
         SharedPreferences p = Node.prefs(c);
         boolean family = privateMode(c);
         String profile = Node.profile(c), region = Node.region(c), carrier = Node.carrier(c);
+        if ("extra".equals(profile)) profile="custom";
         if (!profile.matches("hn|cn|custom|all")
                 || !region.matches("00|1[1-5]|2[1-3]|3[1-7]|4[1-6]|5[0-4]|6[1-5]|71|81|82")
                 || !carrier.matches("mobile|unicom|telecom|other|unknown")) {

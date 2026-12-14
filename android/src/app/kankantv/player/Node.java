@@ -47,6 +47,7 @@ final class Node {
         int left=remaining(c,entries);
         return Catalog.select(entries,offset,left>0?left:entries.size());
     }
+    static volatile boolean watching;
     static volatile boolean busy;
     static volatile String status = "";
     static volatile boolean manual;
@@ -139,7 +140,7 @@ final class Node {
 
     static synchronized boolean start(Context context, boolean user, boolean syncOnly, Runnable callback) {
         final Context c = context.getApplicationContext();
-        if (busy) return false;
+        if (busy || watching) return false;
         Network n = wifi(c);
         if (n == null || !atHome(c) || (!user && !charging(c))) return false;
         if (!user && tv(c)) return false;

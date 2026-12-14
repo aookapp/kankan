@@ -102,6 +102,7 @@ final class Lists {
 
     static List<Catalog.Entry> active(Context c) {
         switch(Node.profile(c)) {
+            case "extra": return one(c,"extra");
             case "cn": return one(c,"cn");
             case "hn": return one(c,"hn");
             case "custom": return local(c);
@@ -137,6 +138,14 @@ final class Lists {
         else edit.putBoolean("online."+id,true).putLong("stamp."+id,System.currentTimeMillis())
                 .putBoolean("stale."+id,false);
         edit.apply();
+    }
+
+    static synchronized void saveExtra(Context c,byte[] bytes) throws IOException {
+        if(Node.busy)throw new IOException();
+        Node.parse(bytes);
+        put(c,"extra",bytes);
+        Node.prefs(c).edit().putLong("updated",System.currentTimeMillis())
+                .putString("profile","extra").remove("ended.http").remove(ReportSync.TIME).apply();
     }
 
     static byte[] download(Context c,String id) throws IOException {
