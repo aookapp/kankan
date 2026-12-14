@@ -1,0 +1,31 @@
+name: kankan-quality-standby
+services:
+  quality:
+    build:
+      context: ..
+      dockerfile: deploy/quality.Dockerfile
+    image: "${KANKAN_QUALITY_IMAGE:-kankan-quality:py310-g27.0.1-r1}"
+    network_mode: host
+    user: "${KANKAN_QUALITY_UID:-10001}:${KANKAN_QUALITY_GID:-10001}"
+    environment:
+      KANKAN_QUALITY_STANDBY: "1"
+      KANKAN_QUALITY_PORT: "${KANKAN_QUALITY_PORT:-18761}"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    cpus: "1.0"
+    mem_limit: 512m
+    restart: unless-stopped
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD", "python", "-B", "/app/start.py", "health"]
+      interval: "${KANKAN_QUALITY_HEALTH_INTERVAL:-60s}"
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"

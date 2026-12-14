@@ -1,0 +1,29 @@
+services:
+  content:
+    build:
+      context: ../..
+      dockerfile: deploy/content/Dockerfile
+    image: kankan-content:2.0.1
+    user: "${KANKAN_CONTENT_UID:-10001}:${KANKAN_CONTENT_GID:-10001}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    memswap_limit: 640m
+    cpus: 0.80
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777
+    volumes:
+      - type: bind
+        source: ${KANKAN_CONTENT_INPUT:?Set the absolute input directory}
+        target: /input
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${KANKAN_CONTENT_OUTPUT:?Set a separate absolute output directory}
+        target: /output
+        bind:
+          create_host_path: false

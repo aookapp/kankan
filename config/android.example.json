@@ -1,0 +1,6 @@
+{
+  "subscriptionBase": "https://example.org",
+  "playlists": ["cn"],
+  "onlineGuide": false,
+  "regionalDirectory": false
+}

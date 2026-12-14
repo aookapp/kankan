@@ -1,0 +1,75 @@
+# Kankan TV
+
+[中文](README.md) · [Android](android/README.md) · [Component notices](android/PLAYER.md) · [Licensing](LICENSING.md)
+
+This repository contains an Android player for phones and TVs, a playlist and XMLTV generator, and an optional service for network measurements. The Community build has no bundled channels or reporting service. Use My Channels in Settings or the list-plus button in the channel list to add an authorized public HTTP(S) stream, subscribe to an M3U URL, or import a local M3U file. Personal links stay on the device and are excluded from health checks and reports.
+
+## Installation
+
+Download the signed Community APK from Releases. The public player appears as **看看TV** with a yellow icon. Builds configured with channel lists appear as **看看电视** with an orange wink. Both can be installed on the same device. One package supports Android phones and TVs from Android 6.0. Public streams use the current system network, including a VPN. Carrier-only streams still require an eligible network. Measurement and reporting remain disabled on VPNs.
+
+Maintainers can [build and sign locally](android/COMMUNITY_RELEASE.md), run the [content processor](deploy/content/README.md) or [optional quality service](server/deploy/README.md) and [replicate encrypted snapshots](server/deploy/SYNC.md). A standby does not accept writes. Keep signing keys, restore identities and personal feed data out of the public repository.
+
+## Viewing
+
+Up increases the displayed channel number by default. Reverse the direction in Settings. Enter digits on the remote or open the on-screen keypad. Large controls and favorites-only filtering are independent. The red remote key hides the current channel. Press Back while the undo prompt is visible to restore it. The optional TV boot preference depends on the TV launcher and Android restrictions. Five launcher icons are available in Settings.
+
+On a phone, the timeline shows the current programme’s progress when available. The programme and full-screen buttons keep the same height and the controls stay in place when the guide changes.
+
+A build configured with a community service offers automatic sharing as a separate choice. It uses the current unmetered Wi-Fi connection, or Ethernet on a TV, without reading a network name or asking for location permissions. After about 30 seconds of stable playback the first eligible result can be shared. Later results are batched approximately every five minutes and at the end of a sweep. Turn sharing off under Network Checks to discard pending uploads. Imported and personal links are excluded.
+
+The gear opens Settings directly. The three-line button opens the playback menu. Both include Picture and Sound. You can compare channels, search results, routes, picture sizes and quality levels without reopening the panel. Back goes up one level. Close returns directly to the picture.
+
+Under Picture and Sound, choose a 5, 10, 15 or 20 second startup timeout per attempt. The default is 5 seconds. The route indicator shows the source category, current position and total. Decoder preferences and selectable captions are saved per route. The player shows the actual decoder and can switch subtitle tracks without restarting playback. A local build with the optional FFmpeg video module has additional [licensing terms](LICENSING.md).
+
+Compatibility display is available per route in Picture and Sound. It switches the output from SurfaceView to TextureView, using the same system decoder. Android 8 phones try it automatically for 4K HEVC regardless of HDR tags. The choice uses the selected video format and actual dimensions. Up to 128 automatic results are kept locally. Manual overrides take priority.
+
+The player retries an interrupted live channel up to three times, with delays of 0.7, 2 and 4.5 seconds. It respects pause, station changes and normal completion of on-demand video. Press OK on the remote or tap Retry to reconnect. When a confirmed live outage lasts about 30 seconds, a five-second countdown offers a single switch to the next visible channel. Back cancels it. Disable it in Settings → Picture and Sound. The player tries to keep the last frame visible while the replacement loads, using one decoder.
+
+## Managing subscriptions
+
+Run `npm run maintain -- ../inputs ../previews` with Node.js 22+ after installing the dependencies. Use separate directories for private inputs and generated previews. The local console can edit shared subscriptions, roll back saved revisions, import an optional line filter and review a fresh candidate list. It never publishes files. See [maintenance](MAINTENANCE.md) and [regional quality](server/README.md).
+
+Use the guide refresh button to merge the enabled XMLTV feeds for today and tomorrow in Beijing time. It keeps an overnight show while it is still on air. Only guide inputs are downloaded. The local playlists and current preview are left untouched. Dedicated UHD listings take precedence over ordinary satellite listings.
+
+The player keeps station groups separate from source labels. Local playback evidence takes priority. Regional HTTP data can break ties when enabled. A successful HTTP request alone does not demonstrate successful playback.
+
+For self-distributed Android builds, an optional `updateBase` HTTPS origin enables foreground update checks. The user explicitly chooses to download and then install the verified package. The default community build has no update origin or package-install permission. The console can prepare separate release files for each application ID without publishing them.
+
+## Offline example
+
+With Node.js 22 or newer, run these commands from the repository root.
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run example
+npm run validate -- out/example
+```
+
+The example uses local files and fictional media URLs. With an explicit `KANKAN_OUTPUT`, use `npm run validate` without a directory argument.
+
+## Your own inputs
+
+Copy [the example profile](config/example.json) outside the source tree. Replace the relative paths with your own inputs, or use a `url` field in place of `file`. Keep one or both of the `cn` and `hn` groups. The XMLTV input is optional.
+
+```sh
+export KANKAN_CONFIG=../inputs/sources.json
+export KANKAN_OUTPUT=../generated
+npm run update
+npm run validate
+```
+
+Relative input paths are resolved against the configuration file. Set either `KANKAN_CONFIG` or `KANKAN_CONFIG_JSON`. Required inputs must all succeed before output files are replaced. For a regional directory, see [regions.example.json](config/regions.example.json) and run `npm run regions` with an explicit output directory outside the repository. The directory exposes the configured playlist URLs to its readers.
+
+## Android
+
+Use Windows, PowerShell 7.2+, JDK 17, Gradle 8.7, Android SDK 35 and Build Tools 35.0.0. Pass `-ArtifactsRoot` and `-SecureRoot` for separate output and signing directories outside the repository. The default build is Community. To bundle your generated files, add `-Edition Custom -ProfileDir ../generated -ApplicationId org.example.myplayer`. A local build needs no server. For online refresh, put your own `android.json` next to the generated playlists using [the sample](config/android.example.json). Never put credentials in the APK.
+
+The player resumes cached channels before refreshing in the background. The picture menu includes fit, crop, stretch, native size and two aspect corrections. Orientation and channel choices are remembered separately. Quality controls appear for streams with multiple supported renditions. Optional level balancing processes decoded 16-bit PCM locally without changing device volume. Tap in landscape to show playback controls. Resume reconnects to the live point. Long-press a channel to hide it or save it to favorites. Hidden channels can be restored in Settings. HTTP checks measure reachability and response time. They cannot determine viewing figures or prove that a stream decodes. Location matching and optional reporting require separate choices.
+
+Optionally set `projectRepository` to a public GitHub `owner/repo` in your external Android configuration to enable the project page. Use `node scripts/star-history.js example/player ../charts` to generate a static chart from GitHub’s aggregate calendar data for a public repository.
+
+## Redistribution
+
+Retain the upstream [MIT text for VsTV](android/player-deps/LICENSE-VSTV.txt), [Apache-2.0](android/player-deps/LICENSE-2.0.txt) and [other notices](android/player-deps/NOTICE.txt). No repository-wide license has yet been selected for original code. Software permissions do not extend to media or third-party subscriptions. Keep private configuration, real playlists, signing material and reports outside shared archives.

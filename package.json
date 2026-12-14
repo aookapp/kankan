@@ -1,0 +1,20 @@
+{
+  "name": "kankan",
+  "private": true,
+  "description": "Template-based playlist and XMLTV processing",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "validate": "node scripts/validate.js",
+    "update": "node scripts/update.js",
+    "guide": "node scripts/refresh-guide.js",
+    "review": "node scripts/review-sources.js",
+    "maintain": "node scripts/maintain.js",
+    "regions": "node scripts/regions.js",
+    "example": "node scripts/update.js --example"
+  },
+  "dependencies": {
+    "opencc-js": "1.4.2",
+    "saxes": "6.0.0"
+  }
+}

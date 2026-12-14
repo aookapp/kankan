@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application' version '8.6.0'
+    id 'org.jetbrains.kotlin.android' version '2.0.0'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.0.0'
+}
+def outputRoot = file(providers.gradleProperty('kankanOutput').get())
+def settingsFile = new File(file(providers.gradleProperty('kankanAssets').get()), 'android.json')
+def hasUpdater = settingsFile.isFile() && new groovy.json.JsonSlurper().parse(settingsFile, 'UTF-8').updateBase
+layout.buildDirectory.set(new File(outputRoot,'build'))
+android {
+    namespace 'app.kankantv.player'
+    compileSdk 35
+    defaultConfig {
+        applicationId providers.gradleProperty('kankanAppId').get()
+        minSdk 23
+        targetSdk 35
+        versionCode providers.gradleProperty('appCode').getOrElse('25').toInteger()
+        versionName providers.gradleProperty('appVersion').getOrElse('2.0.1')
+    }
+    sourceSets {
+        main {
+            manifest.srcFile providers.gradleProperty('kankanManifest').getOrElse('../AndroidManifest.xml')
+            java.srcDirs = ['src','../src']
+            res.srcDirs = ['../res',new File(outputRoot,'res')]
+            assets.srcDirs = [file(providers.gradleProperty('kankanAssets').get())]
+        }
+    }
+    if (hasUpdater) {
+        // Only explicitly configured, self-distributed builds expose the system install action.
+        sourceSets.release.manifest.srcFile 'updates/AndroidManifest.xml'
+        sourceSets.release.res.srcDir 'updates/res'
+    }
+    buildFeatures { compose true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    kotlinOptions { jvmTarget = '1.8' }
+    buildTypes { release { minifyEnabled false } }
+    packaging {
+        resources.excludes += ['META-INF/AL2.0','META-INF/LGPL2.1']
+        // Deliver one compact universal APK. Android extracts only the matching ABI.
+        if (providers.gradleProperty('videoArchive').getOrElse('')) {
+            jniLibs.useLegacyPackaging = true
+        }
+    }
+}
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2024.06.00')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.9.0'
+    // Opt-in local archive, pinned and verified by build.ps1. Use this project's Media3 APIs.
+    def videoArchive = providers.gradleProperty('videoArchive').getOrElse('')
+    if (!videoArchive.isEmpty()) { runtimeOnly files(videoArchive) }
+    implementation 'androidx.media3:media3-ui:1.9.4'
+    implementation 'androidx.media3:media3-exoplayer:1.9.4'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.9.4'
+    implementation 'androidx.media3:media3-exoplayer-rtsp:1.9.4'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.google.zxing:core:3.5.3'
+}

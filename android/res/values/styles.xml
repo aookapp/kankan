@@ -1,0 +1,43 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#93C5FF</item>
+        <item name="android:windowBackground">#090A0F</item>
+        <item name="android:statusBarColor">#090A0F</item>
+        <item name="android:navigationBarColor">#090A0F</item>
+        <item name="android:alertDialogTheme">@style/ConfirmTheme</item>
+    </style>
+    <style name="ConfirmTheme" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#93C5FF</item>
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:textColorPrimary">#FAFAFF</item>
+        <item name="android:textColorSecondary">#BFC1CE</item>
+        <item name="android:buttonBarButtonStyle">@style/PanelAction</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/PanelConfirm</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="PanelAction" parent="android:style/Widget.Material.Button.Borderless">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">12dp</item>
+        <item name="android:textColor">@color/panel_action_text</item>
+        <item name="android:background">@drawable/panel_action</item>
+    </style>
+    <style name="PanelConfirm" parent="PanelAction">
+        <item name="android:textColor">#14151C</item>
+        <item name="android:background">@drawable/panel_confirm</item>
+    </style>
+    <style name="LiveTheme" parent="AppTheme">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#08090D</item>
+    </style>
+    <style name="SidebarMotion">
+        <item name="android:windowEnterAnimation">@anim/panel_in</item>
+        <item name="android:windowExitAnimation">@anim/panel_out</item>
+    </style>
+</resources>

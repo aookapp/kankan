@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="demo1"><display-name>示例一台</display-name></channel>
+  <channel id="demo2"><display-name>示例二台</display-name></channel>
+  <channel id="demo3"><display-name>示例三台</display-name></channel>
+  <programme channel="demo1" start="20270101090000 +0800" stop="20270101100000 +0800"><title>示例节目一</title></programme>
+  <programme channel="demo2" start="20270101090000 +0800" stop="20270101100000 +0800"><title>示例节目二</title></programme>
+  <programme channel="demo3" start="20270101090000 +0800" stop="20270101100000 +0800"><title>示例节目三</title></programme>
+</tv>

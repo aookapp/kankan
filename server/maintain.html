@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>看看电视 · 订阅维护</title>
+  <link rel="stylesheet" href="./maintain.css">
+  <script defer src="./maintain.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap mast-inner">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+        <rect width="48" height="48" rx="14" fill="#ffdb59"/>
+        <path d="M17 7l6 6 8-6M17 38h14" stroke="#152d40" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <rect x="5" y="11" width="38" height="25" rx="9" fill="#152d40"/>
+        <circle cx="16" cy="23.5" r="7" fill="#fff"/><circle cx="32" cy="23.5" r="7" fill="#fff"/>
+        <circle cx="17" cy="23.5" r="3.6" fill="#152d40"/><path d="M30 19.5v8l6-4z" fill="#152d40"/>
+      </svg>
+      <div>
+        <h1>看看电视 <span>· 订阅维护</span></h1>
+        <p id="saved-state" aria-live="polite">正在读取本机配置…</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="discard" class="text" hidden>撤销修改</button>
+      <button id="save" class="save" disabled>保存修改</button>
+      <button id="preview" class="primary" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        生成预览
+      </button>
+    </div>
+    <span id="release-mode" hidden>仅在本机准备更新</span>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>请开启浏览器的 JavaScript，再从本机维护入口打开。</noscript>
+  <div class="notice" id="notice" hidden>
+    <span id="message" role="status" aria-live="polite"></span>
+    <button id="reload" class="text" hidden>重新读取</button>
+    <button id="dismiss" class="text" aria-label="关闭提示" hidden>知道了</button>
+  </div>
+  <div id="workspace" hidden>
+    <section class="snapshot" aria-labelledby="snap-title">
+      <div class="snap-head">
+        <div>
+          <h2 id="snap-title">上次整理</h2>
+          <p id="snap-meta"></p>
+        </div>
+        <div class="snap-links">
+          <button id="copy-input" class="quiet" hidden>复制配置目录</button>
+          <button id="copy-proposed" class="quiet" hidden>复制重建目录</button>
+          <button id="copy-folder" class="quiet" hidden>复制预览目录</button>
+          <a id="report" href="./report" target="_blank" rel="noopener noreferrer" hidden>
+            查看报告
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+          </a>
+        </div>
+      </div>
+      <dl id="metrics" class="metrics"></dl>
+      <div id="skipped" hidden>
+        <span id="skip-count"></span>
+        <button id="inspect" class="quiet" hidden>查看需检查的订阅</button>
+      </div>
+    </section>
+    <section class="guide-card" id="guide-card" aria-labelledby="guide-title">
+      <div class="guide-info">
+        <h2 id="guide-title">节目单 <span id="guide-time"></span></h2>
+        <p id="guide-summary" role="status"></p>
+        <p id="guide-location" hidden><span>保存目录</span> <code id="guide-folder"></code></p>
+      </div>
+      <div class="guide-actions">
+        <button type="button" class="text" id="copy-guide" hidden>复制目录</button>
+        <button type="button" class="secondary" id="update-guide" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-1 5M20 5v6h-6M12 8v4l3 2"/></svg>更新节目单
+        </button>
+      </div>
+    </section>
+    <p class="explain">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+      更新节目单和生成预览都使用已保存的配置。仅写入本机，不会发布到线上。
+    </p>
+    <div class="tabs" role="tablist" aria-label="维护项目">
+      <button id="tab-items" role="tab" aria-selected="true" aria-controls="items">订阅列表</button>
+      <button id="tab-rules" role="tab" aria-selected="false" aria-controls="rules" tabindex="-1">官方黑名单</button>
+      <button id="tab-quality" role="tab" aria-selected="false" aria-controls="quality" tabindex="-1">地区质量</button>
+      <button id="tab-history" role="tab" aria-selected="false" aria-controls="history" tabindex="-1">版本记录</button>
+      <button id="tab-updates" role="tab" aria-selected="false" aria-controls="updates" tabindex="-1">应用更新</button>
+    </div>
+
+    <section class="panel" role="tabpanel" id="items" aria-labelledby="tab-items">
+      <div class="heading">
+        <div><h2>订阅列表</h2><p id="item-count"></p></div>
+        <button class="secondary" id="add">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>新增订阅
+        </button>
+      </div>
+      <div class="filters">
+        <div class="chips" id="kinds" role="group" aria-label="按分类筛选"></div>
+        <div class="search-box">
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+            <input id="query" type="search" aria-label="搜索名称或用途" placeholder="搜索名称或用途" autocomplete="off" maxlength="60">
+          </label>
+          <select id="enabled-filter" aria-label="按启用状态筛选">
+            <option value="all">全部状态</option>
+            <option value="enabled">已启用</option>
+            <option value="disabled">已停用</option>
+            <option value="review">需检查</option>
+            <option value="changed">有修改</option>
+          </select>
+        </div>
+      </div>
+      <table id="providers" aria-label="订阅列表">
+        <thead><tr><th>名称</th><th>分类</th><th>用途</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="sources"></tbody>
+      </table>
+      <div class="empty" id="no-sources" hidden>
+        <p id="no-results"></p>
+        <button class="text" id="clear">清除筛选</button>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="rules" aria-labelledby="tab-rules" hidden>
+      <div class="heading">
+        <div><h2>官方黑名单</h2><p id="rule-count"></p></div>
+        <button class="secondary" id="edit-rules">编辑规则</button>
+      </div>
+      <p id="ignored" class="warning" hidden></p>
+      <dl class="metrics rule-types" id="rule-types"></dl>
+      <p class="help">用户可在“已屏蔽频道”中自行开启。命中的线路会被过滤，同一频道的其他线路仍可使用。个人屏蔽记录独立保留。</p>
+      <p class="help">点“编辑规则”可查看和修改完整规则。修改后先保存，再生成预览查看命中情况。</p>
+    </section>
+
+    <section class="panel" role="tabpanel" id="quality" aria-labelledby="tab-quality" hidden>
+      <div class="heading">
+        <div><h2>地区质量</h2><p id="quality-time"></p></div>
+        <button class="secondary" id="refresh">刷新数据</button>
+      </div>
+      <p class="help" id="quality-info"></p>
+      <table id="region-table" aria-label="分地区的质量记录" hidden>
+        <thead><tr><th>地区与运营商</th><th>正常</th><th>冷却中</th><th>恢复中</th><th>平均分</th></tr></thead>
+        <tbody id="regions"></tbody>
+      </table>
+    </section>
+
+    <section class="panel" role="tabpanel" id="history" aria-labelledby="tab-history" hidden>
+      <div class="heading">
+        <div><h2>版本记录</h2><p>还原只影响本机配置。可先核对启用数量和规则条数。</p></div>
+      </div>
+      <p id="no-history" class="help" hidden>还没有可还原的版本。保存修改后，可在这里核对版本记录。</p>
+      <table id="history-table" aria-label="已保存的本机版本" hidden>
+        <thead><tr><th>保存时间</th><th>已启用</th><th>黑名单规则</th><th>操作</th></tr></thead>
+        <tbody id="versions"></tbody>
+      </table>
+    </section>
+    <section class="panel" role="tabpanel" id="updates" aria-labelledby="tab-updates" hidden>
+      <div class="heading">
+        <div>
+          <h2>应用更新</h2>
+          <p id="update-status" role="status">从本机读取已构建的版本。</p>
+        </div>
+        <button type="button" class="secondary" id="refresh-updates">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-1 5M20 5v6h-6"/></svg>刷新版本
+        </button>
+      </div>
+      <p id="update-skipped" class="warning" hidden></p>
+      <p id="update-error" class="error" role="alert" hidden></p>
+      <form id="update-form" autocomplete="off" hidden>
+        <div class="update-fields">
+          <label>选择应用<select id="update-package" required></select></label>
+          <label>选择版本<select id="update-version" required></select></label>
+        </div>
+        <p class="warning" id="update-private" hidden></p>
+        <div class="update-fields">
+          <div>
+            <label for="update-notes">更新说明 <small>可选</small></label>
+            <textarea id="update-notes" rows="5" maxlength="500" placeholder="简要说明本版改进，例如换台更流畅、修复启动问题。" aria-describedby="notes-hint"></textarea>
+            <div id="notes-hint"><span>支持换行，请勿填写链接或私人信息。</span><span id="note-length"></span></div>
+          </div>
+          <div class="build-card">
+            <h3>安装包核对 <span>已校验</span></h3>
+            <dl>
+              <dt>安装包</dt><dd id="update-apk"></dd>
+              <dt>文件大小</dt><dd id="update-size"></dd>
+              <dt>最低系统</dt><dd id="update-sdk"></dd>
+              <dt>SHA-256</dt><dd id="update-hash"></dd>
+            </dl>
+          </div>
+        </div>
+        <div class="prepare-action">
+          <p>生成独立的本机副本，保留原文件，不会发布到线上。</p>
+          <button id="stage-update" class="primary" type="submit">生成发布目录</button>
+        </div>
+      </form>
+      <section class="prepared" id="update-ready" aria-labelledby="ready-title" hidden>
+        <div class="heading">
+          <h3 id="ready-title">发布目录已准备好</h3>
+          <button type="button" id="copy-update" class="secondary">复制目录</button>
+        </div>
+        <p>确认发布范围后，在自己的更新站点按以下顺序操作。</p>
+        <ol>
+          <li>先上传安装包 <code id="ready-apk"></code> 到 <code>updates/</code>。</li>
+          <li>确认安装包可以下载，再替换同目录的版本清单 <code id="ready-manifest"></code>。</li>
+        </ol>
+        <p id="update-copy-state" role="status"></p>
+      </section>
+    </section>
+    <footer>仅本机访问 · 请只使用有权维护的订阅和节目单。</footer>
+  </div>
+</main>
+
+<dialog id="item-editor" aria-labelledby="edit-title">
+  <form id="item-form" autocomplete="off">
+    <h2 id="edit-title">编辑订阅</h2>
+    <p id="edit-meta" class="help"></p>
+    <label>名称<input id="item-name" required maxlength="36" placeholder="方便辨认的名称" spellcheck="false"></label>
+    <label id="new-kind">分类
+      <select id="item-kind">
+        <option value="national">全国</option><option value="local">本地</option>
+        <option value="guide">节目单</option><option value="other">其他候选</option><option value="webview">网页候选</option>
+      </select>
+    </label>
+    <label id="url-field">订阅地址
+      <textarea id="item-url" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="粘贴订阅地址" aria-describedby="url-hint"></textarea>
+    </label>
+    <p id="url-hint" class="help"></p>
+    <p id="shared" class="warning" hidden></p>
+    <label class="option"><input id="item-enabled" type="checkbox">启用这项订阅</label>
+    <p id="item-error" class="error" role="alert" hidden></p>
+    <div class="buttons">
+      <button type="button" class="text danger" id="remove" hidden>删除新增项</button>
+      <button type="button" data-close>取消</button><button type="submit" class="primary">应用修改</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="rule-editor" aria-labelledby="rule-title">
+  <form id="rule-form" autocomplete="off">
+    <h2 id="rule-title">编辑官方黑名单</h2>
+    <p class="help">每行一条，最多 512 条。支持域名、前面带等号的精确域名、IPv4 地址、两段或三段带尾点的 IPv4 前缀及无参数的 HTTP(S) 线路。</p>
+    <details><summary>查看填写示例</summary><p class="help">example.org 包含子域名。=example.org 仅匹配这个主机。192.0. 代表前两段相同的地址。填写完整线路时请去掉查询参数。</p></details>
+    <label>规则内容<textarea id="rule-lines" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></label>
+    <p id="rule-tip" class="help"></p><p id="rule-error" class="error" role="alert" hidden></p>
+    <div class="buttons"><button type="button" data-close>取消</button><button type="submit" class="primary">应用修改</button></div>
+  </form>
+</dialog>
+
+<dialog id="preview-editor" aria-labelledby="preview-title">
+  <form id="preview-form">
+    <h2 id="preview-title">生成预览</h2>
+    <p id="preview-draft" class="warning" hidden>还有未保存的修改。本次将沿用上次保存的版本，未保存的内容会保留。</p>
+    <label class="option"><input type="radio" name="mode" value="offline" checked>
+      <span><b>整理本机清单</b><small>直接使用本机已有文件，适合离线核对。</small></span>
+    </label>
+    <label class="option"><input type="radio" name="mode" value="online">
+      <span><b>刷新公开来源后整理</b><small>仅更新可读取的 GitHub、Gitee 候选清单和节目单。不会逐条连接直播线路。</small></span>
+    </label>
+    <label class="option"><input type="radio" name="mode" value="rebuild">
+      <span><b>用已保存的订阅重建候选</b><small>读取已启用的频道和节目单输入，一并刷新公开候选。可能耗时几分钟，不检测媒体地址。</small></span>
+    </label>
+    <p class="help">结果只写入新目录。重建的文件供核对，不会覆盖正在使用的订阅或发布到线上。</p>
+    <div class="buttons"><button type="button" data-close>取消</button><button class="primary" type="submit">开始生成</button></div>
+  </form>
+</dialog>
+
+<dialog id="confirm-editor" aria-labelledby="confirm-title">
+  <form id="confirm-form">
+    <h2 id="confirm-title">确认修改</h2>
+    <p id="confirm-message" class="help"></p>
+    <div class="buttons"><button type="button" data-close autofocus>取消</button><button class="primary" id="confirm-button" type="submit">确认</button></div>
+  </form>
+</dialog>
+
+<dialog id="location-editor" aria-labelledby="folder-title">
+  <form method="dialog"><h2 id="folder-title">预览目录</h2>
+    <label>复制下面的本机目录<input type="text" id="output-path" readonly></label>
+    <div class="buttons"><button>关闭</button></div>
+  </form>
+</dialog>
+</body>
+</html>

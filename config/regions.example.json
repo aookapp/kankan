@@ -1,0 +1,15 @@
+{
+  "regions": {
+    "userAgent": "KankanLive/1.0",
+    "routes": [
+      {
+        "region": "41",
+        "carrier": "mobile",
+        "id": "demo-yd",
+        "name": "本地示例",
+        "url": "https://example.org/local/demo-yd.m3u",
+        "origins": ["https://example.org", "http://example.org:8080"]
+      }
+    ]
+  }
+}

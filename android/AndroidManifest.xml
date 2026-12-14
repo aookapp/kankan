@@ -1,0 +1,68 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.kankantv.player" android:versionCode="25" android:versionName="2.0.1">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-feature android:name="android.software.leanback" android:required="false"/>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <uses-feature android:name="android.hardware.faketouch" android:required="false"/>
+    <uses-feature android:name="android.hardware.wifi" android:required="false"/>
+    <application android:label="看看TV" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:theme="@style/AppTheme"
+        android:banner="@drawable/tv_banner"
+        android:allowBackup="false" android:usesCleartextTraffic="true">
+        <activity android:name=".MainActivity" android:exported="false"/>
+        <activity android:name=".LiveActivity" android:launchMode="singleTop" android:exported="true" android:theme="@style/LiveTheme"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"/>
+        <activity-alias android:name="app.kankantv.player.LaunchSun" android:targetActivity=".LiveActivity"
+            android:enabled="true" android:exported="true" android:label="看看TV"
+            android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:banner="@drawable/tv_banner">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="app.kankantv.player.LaunchWink" android:targetActivity=".LiveActivity"
+            android:enabled="false" android:exported="true" android:label="看看TV"
+            android:icon="@mipmap/ic_launcher_wink" android:roundIcon="@mipmap/ic_launcher_wink" android:banner="@drawable/tv_banner_wink">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="app.kankantv.player.LaunchRetro" android:targetActivity=".LiveActivity"
+            android:enabled="false" android:exported="true" android:label="看看TV"
+            android:icon="@mipmap/ic_launcher_retro" android:roundIcon="@mipmap/ic_launcher_retro" android:banner="@drawable/tv_banner_retro">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="app.kankantv.player.LaunchNight" android:targetActivity=".LiveActivity"
+            android:enabled="false" android:exported="true" android:label="看看TV"
+            android:icon="@mipmap/ic_launcher_night" android:roundIcon="@mipmap/ic_launcher_night" android:banner="@drawable/tv_banner_night">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="app.kankantv.player.LaunchMint" android:targetActivity=".LiveActivity"
+            android:enabled="false" android:exported="true" android:label="看看TV"
+            android:icon="@mipmap/ic_launcher_mint" android:roundIcon="@mipmap/ic_launcher_mint" android:banner="@drawable/tv_banner_mint">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <receiver android:name=".TvStartup" android:enabled="false" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
+        <service android:name=".MonitorJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    </application>
+</manifest>

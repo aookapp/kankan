@@ -1,0 +1,8 @@
+{
+  "baseline": {
+    "cn": "../examples/channels.m3u"
+  },
+  "feeds": [
+    { "kind": "other", "file": "../examples/channels.m3u" }
+  ]
+}

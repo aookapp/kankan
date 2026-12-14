@@ -1,0 +1,54 @@
+name: kankan-quality
+services:
+  quality:
+    build:
+      context: ..
+      dockerfile: deploy/quality.Dockerfile
+    image: "${KANKAN_QUALITY_IMAGE:-kankan-quality:py310-g27.0.1-r1}"
+    network_mode: host
+    user: "${KANKAN_QUALITY_UID:-10001}:${KANKAN_QUALITY_GID:-10001}"
+    env_file:
+      - "${KANKAN_QUALITY_ENV_FILE:?Set a protected env file}"
+    environment:
+      KANKAN_QUALITY_STANDBY: "0"
+      KANKAN_QUALITY_PORT: "${KANKAN_QUALITY_PORT:-18761}"
+      KANKAN_QUALITY_INIT: "${KANKAN_QUALITY_INIT:-0}"
+      KANKAN_DB: /state/quality.sqlite
+      KANKAN_RANK_CATALOG: /app/rank-catalog.json
+    volumes:
+      - type: bind
+        source: "${KANKAN_QUALITY_STATE_DIR:?Set the dedicated state directory}"
+        target: /state
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${KANKAN_QUALITY_REGION_FILE:?Set the regions.bin file}"
+        target: /app/regions.bin
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${KANKAN_QUALITY_CATALOG_FILE:?Set the approved rank catalog file}"
+        target: /app/rank-catalog.json
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    cpus: "1.0"
+    mem_limit: 512m
+    restart: unless-stopped
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD", "python", "-B", "/app/start.py", "health"]
+      interval: "${KANKAN_QUALITY_HEALTH_INTERVAL:-60s}"
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"

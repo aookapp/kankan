@@ -1,0 +1,3 @@
+<!-- The 72dp mark sits in the center of the 108dp adaptive canvas. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/kk_brand_mark" android:inset="16.666667%"/>

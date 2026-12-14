@@ -1,0 +1,23 @@
+[Unit]
+Description=Kankan household playback statistics
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=kankan
+StateDirectoryMode=0700
+WorkingDirectory=/opt/kankan
+Environment=KANKAN_DB=/var/lib/kankan/quality.sqlite
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/kankan/home.env
+ExecStart=/opt/kankan/venv/bin/gunicorn --bind 127.0.0.1:18761 --workers 1 --threads 2 --timeout 20 "quality:create_app()"
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="demo1" group-title="示例频道",示例一台
+https://example.org/channels/one.m3u8
+#EXTINF:-1 tvg-id="demo2" group-title="示例频道",示例二台
+https://example.org/channels/two.m3u8

@@ -1,0 +1,120 @@
+name: Check Kankan
+on:
+  pull_request:
+  push:
+    paths:
+      - '.dockerignore'
+      - 'deploy/**'
+      - 'scripts/**'
+      - 'config/**'
+      - 'examples/**'
+      - 'android/**'
+      - 'server/**'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/**'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Generate and validate offline examples
+        env:
+          KANKAN_OUTPUT: ${{ runner.temp }}/playlist-sample
+        run: |
+          npm run example
+          npm run validate
+          export KANKAN_CONFIG=config/regions.example.json
+          export KANKAN_OUTPUT="$RUNNER_TEMP/region-sample"
+          npm run regions
+          npm run validate
+  mobile-and-reports:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test community and household reports locally
+        run: |
+          node --check server/report.js
+          python3 -B -m unittest discover -s server -p 'test_*.py' -v
+      - name: Check the Android parser with synthetic playlists
+        shell: pwsh
+        run: |
+          ./android/tests/profile.test.ps1 -OutputDir $env:RUNNER_TEMP
+          ./android/tests/prepare-fixtures.ps1 -OutputDir "$env:RUNNER_TEMP/fixtures"
+      - name: Read both playlists in Java
+        run: |
+          javac --release 8 -encoding UTF-8 -d "$RUNNER_TEMP" android/src/app/kankantv/player/Catalog.java android/tests/CatalogTest.java
+          for file in hn.m3u cn.m3u; do
+            java -cp "$RUNNER_TEMP" app.kankantv.player.CatalogTest "$RUNNER_TEMP/fixtures/$file"
+          done
+  community-apk:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+    runs-on: windows-2022
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+          cache-disabled: true
+      - name: Check Android 35 toolchain
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          if (!$sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+          if (!(Test-Path "$sdk/platforms/android-35/android.jar") -or !(Test-Path "$sdk/build-tools/35.0.0/aapt2.exe")) {
+              & "$sdk/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-35' 'build-tools;35.0.0'
+              if ($LASTEXITCODE) { throw 'Android SDK 35 unavailable' }
+          }
+          "ANDROID_HOME=$sdk" >> $env:GITHUB_ENV
+      - name: Build and audit the unsigned Community APK
+        shell: pwsh
+        run: |
+          $output = "$env:RUNNER_TEMP/community-package"
+          $tools = @{
+              JdkHome = $env:JAVA_HOME
+              BuildTools = "$env:ANDROID_HOME/build-tools/35.0.0"
+          }
+          ./android/ci-community.ps1 @tools -ArtifactsRoot "$env:RUNNER_TEMP/kankan" -OutputDir $output -Gradle (Get-Command gradle.bat).Source
+          $files = @(Get-ChildItem -LiteralPath $output -File -Filter '*-unsigned.apk')
+          if ($files.Count -ne 1) { throw 'Community APK missing' }
+          ./android/tests/community-release.test.ps1 @tools -InputApk $files[0].FullName -OutputDir "$env:RUNNER_TEMP/unsigned-check"
+          $sha = (Get-FileHash -LiteralPath $files[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Unsigned APK SHA256 $sha"
+          "Source $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Unsigned APK SHA256 $sha" >> $env:GITHUB_STEP_SUMMARY
+      - name: Hand off to offline signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: kankan-community-unsigned-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/community-package/*-unsigned.apk
+            ${{ runner.temp }}/community-package/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

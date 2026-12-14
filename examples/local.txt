@@ -1,0 +1,3 @@
+本地示例,#genre#
+示例一台,https://example.org/channels/one.m3u8#https://example.org/channels/one-alternate.m3u8
+示例三台,https://example.org/channels/three.m3u8

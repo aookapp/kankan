@@ -1,0 +1,8 @@
+{
+  "playlists": {
+    "cn": [{ "file": "../examples/channels.m3u" }],
+    "hn": [{ "file": "../examples/local.txt" }]
+  },
+  "epg": [{ "file": "../examples/guide.xml" }],
+  "epgUrl": "https://example.org/epg.xml"
+}
