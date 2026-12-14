@@ -123,18 +123,12 @@ npm run validate
 
 地区数据要求显式指定仓库外的输出目录。也可将 `regions` 放进含 `playlists` 的配置，用 `npm run update` 一次生成。生成的 `regions.json` 含地区清单 URL 和媒体来源摘要，**拿到文件的人能看到清单 URL**。它不会代替网络接入授权，也不会把各省频道正文转存到仓库。客户端只取已选择的地区和适用的通用列表，识别失败时可手选或导入。
 
-## 显示自己的项目主页和 Star 曲线
+## 自定义项目主页
 
 在自用或定制版的外部 `android.json` 中设置 `"projectRepository": "example/player"`，把示例替换为已公开的 GitHub 仓库名。设置中“关于”页面的“项目主页”支持手机打开和电视扫码。不填就不显示该入口。二维码在设备上生成。
-
-如需在自己的 README 里展示项目获星曲线，可手动运行以下命令。将 `example/player` 换成你自己的公开仓库。
-
-```sh
-node scripts/star-history.js example/player ../charts
-```
-
-脚本从 [GitHub 公开汇总接口](https://docs.github.com/en/rest/activity/starring#get-repository-star-history) 读取按周、日分组的数据。将生成的 `stars.svg` 放到目标 README 同目录，再写入 `![GitHub Star 曲线](./stars.svg)`。此图是手动生成的快照，更新需重新运行，不需要令牌，不记录给项目加星的用户。Star 与频道收视量无关。
 
 ## 分发前检查
 
 公开源码请从干净的提交导出并检查文件清单。分支仍然继承历史，不能隐藏曾提交过的内容。不要上传自用配置、真实清单、节目表、报告、私钥或自用安装包。软件许可和内容授权是两件事。第三方许可及本仓原创部分的授权状态见 [LICENSING.md](LICENSING.md)。
+
+![GitHub Star 趋势](./docs/stars.svg)

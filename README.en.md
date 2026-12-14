@@ -68,8 +68,10 @@ Use Windows, PowerShell 7.2+, JDK 17, Gradle 8.7, Android SDK 35 and Build Tools
 
 The player resumes cached channels before refreshing in the background. The picture menu includes fit, crop, stretch, native size and two aspect corrections. Orientation and channel choices are remembered separately. Quality controls appear for streams with multiple supported renditions. Optional level balancing processes decoded 16-bit PCM locally without changing device volume. Tap in landscape to show playback controls. Resume reconnects to the live point. Long-press a channel to hide it or save it to favorites. Hidden channels can be restored in Settings. HTTP checks measure reachability and response time. They cannot determine viewing figures or prove that a stream decodes. Location matching and optional reporting require separate choices.
 
-Optionally set `projectRepository` to a public GitHub `owner/repo` in your external Android configuration to enable the project page. Use `node scripts/star-history.js example/player ../charts` to generate a static chart from GitHub’s aggregate calendar data for a public repository.
+Optionally set `projectRepository` to a public GitHub `owner/repo` in your external Android configuration to enable the project page.
 
 ## Redistribution
 
 Retain the upstream [MIT text for VsTV](android/player-deps/LICENSE-VSTV.txt), [Apache-2.0](android/player-deps/LICENSE-2.0.txt) and [other notices](android/player-deps/NOTICE.txt). No repository-wide license has yet been selected for original code. Software permissions do not extend to media or third-party subscriptions. Keep private configuration, real playlists, signing material and reports outside shared archives.
+
+![GitHub Star history](./docs/stars.svg)

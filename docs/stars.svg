@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="316" viewBox="0 0 840 316" role="img" aria-labelledby="title description">
+<title id="title">GitHub Star 变化，当前 2 个</title>
+<desc id="description">2026-02-27 至 2026-12-14，按 GitHub 日期分组。根据 GitHub 公开获星记录累计。取消 Star 后，历史曲线可能变化。</desc>
+<style>
+text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;fill:#526174;font-variant-numeric:tabular-nums}
+.card{fill:#fff;stroke:#dce3ec}.heading,.count{font-size:23px;font-weight:650;fill:#172437}.count{font-size:30px}
+.grid{stroke:#dce3ec;stroke-dasharray:4 5}.line{stroke:#2269d1;fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.point{fill:#2269d1;stroke:#fff;stroke-width:2}
+@media(prefers-color-scheme:dark){text{fill:#b5c3d5}.card{fill:#10161f;stroke:#2b3848}.heading,.count{fill:#f0f5fb}.grid{stroke:#304053}.line{stroke:#75b5ff}.point{fill:#75b5ff;stroke:#10161f}}
+</style>
+<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#448ff3" stop-opacity=".21"/><stop offset="1" stop-color="#448ff3" stop-opacity=".025"/></linearGradient></defs>
+<rect class="card" x=".5" y=".5" width="839" height="315" rx="16"/>
+<text x="30" y="38" class="heading">GitHub Star 变化</text>
+<text x="31" y="64">2026-02-27 至 2026-12-14　·　按 GitHub 日期分组</text>
+<text x="771" y="48" class="count" text-anchor="end">2</text>
+<path fill="#eba318" d="M794 24l4.4 9 10 1.4-7.2 7 1.7 10-8.9-4.7-8.9 4.7 1.7-10-7.2-7 10-1.4z"/>
+<path class="grid" d="M58 232H802"/><text x="46" y="237" text-anchor="end">0</text>
+<path class="grid" d="M58 162H802"/><text x="46" y="167" text-anchor="end">1</text>
+<path class="grid" d="M58 92H802"/><text x="46" y="97" text-anchor="end">2</text>
+<text x="59.28" y="256" text-anchor="start">02-27</text>
+<text x="207.57" y="256" text-anchor="middle">04-26</text>
+<text x="355.86" y="256" text-anchor="middle">06-23</text>
+<text x="504.14" y="256" text-anchor="middle">08-20</text>
+<text x="652.43" y="256" text-anchor="middle">10-17</text>
+<text x="800.72" y="256" text-anchor="end">12-14</text>
+<path d="M58 232H59.28V162H583.4V92H802V232Z" fill="url(#area)"/>
+<path d="M58 232H59.28V162H583.4V92H802" class="line"/>
+<circle cx="59.28" cy="162" r="4" class="point"><title>2026-02-27 累计 1</title></circle>
+<circle cx="583.4" cy="92" r="4" class="point"><title>2026-09-20 累计 2</title></circle>
+<text x="31" y="293">根据 GitHub 公开获星记录累计。取消 Star 后，历史曲线可能变化。</text>
+</svg>
