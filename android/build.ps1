@@ -5,7 +5,8 @@ param(
     [string]$Platform,
     [string]$BuildTools,
     [string]$ArtifactsRoot,
-    [string]$SecureRoot
+    [string]$SecureRoot,
+    [switch]$UnsignedOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,14 +16,24 @@ $drive = [IO.Path]::GetPathRoot($repo)
 if (!$ArtifactsRoot) { $ArtifactsRoot = Join-Path $drive 'DayuArtifacts/kankan' }
 if (!$SecureRoot) { $SecureRoot = Join-Path $drive 'DayuSecure/kankan' }
 $cache = Join-Path $ArtifactsRoot 'cache/android'
+. "$PSScriptRoot/player-deps/resolve.ps1"
 if (!$JdkHome) {
     $compiler = Get-ChildItem -LiteralPath "$cache/jdk" -Filter javac.exe -File -Recurse -ErrorAction SilentlyContinue |
         Select-Object -First 1
     $JdkHome = if ($compiler) { $compiler.Directory.Parent.FullName } else { $env:JAVA_HOME }
 }
 if (!$JdkHome) { throw 'Specify -JdkHome with a JDK 17 installation.' }
-if (!$Platform) { $Platform = Join-Path $cache 'platform/android-35' }
-if (!$BuildTools) { $BuildTools = Join-Path $cache 'tools/android-15' }
+$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+if (!$Platform) {
+    $Platform = if ($sdk -and (Test-Path "$sdk/platforms/android-35/android.jar")) {
+        "$sdk/platforms/android-35"
+    } else { "$cache/platform/android-35" }
+}
+if (!$BuildTools) {
+    $BuildTools = if ($sdk -and (Test-Path "$sdk/build-tools/35.0.0/aapt2.exe")) {
+        "$sdk/build-tools/35.0.0"
+    } else { "$cache/tools/android-15" }
+}
 
 $java = Join-Path $JdkHome 'bin/java.exe'
 $javac = Join-Path $JdkHome 'bin/javac.exe'
@@ -84,7 +95,7 @@ $release = Join-Path $ArtifactsRoot 'releases/android'
 $keys = Join-Path $SecureRoot 'android-local-test'
 $store = Join-Path $keys 'kankan-local.p12'
 $passwordFile = Join-Path $keys 'store.pass'
-New-Item -ItemType Directory -Path "$run/classes", "$run/dex", "$run/generated", $release, $keys -Force | Out-Null
+New-Item -ItemType Directory -Path "$run/classes", "$run/dex", "$run/generated" -Force | Out-Null
 $unsigned = Join-Path $run 'unsigned.apk'
 $aligned = Join-Path $run 'aligned.apk'
 $name = "KankanNode-$version.apk"
@@ -99,26 +110,40 @@ $link = @('link', '-I', $androidJar, '--manifest', $manifest, '--java', "$run/ge
           '--min-sdk-version', '26', '--target-sdk-version', '35', '-o', $unsigned)
 $assetDir = New-Item -ItemType Directory -Path "$run/assets"
 Copy-Item -LiteralPath "$repo/hn.m3u", "$repo/cn.m3u" -Destination $assetDir.FullName
-$link += @('-A', $assetDir.FullName)
+$media = Initialize-PlayerDependencies $cache $run
+$link += @('-A', $assetDir.FullName, '--extra-packages', ($media.Packages -join ':'))
+foreach ($dir in $media.Resources) {
+    $archive = "$dir.zip"
+    Invoke-AndroidTool $aapt @('compile', '--dir', $dir, '-o', $archive)
+    $link += $archive
+}
 Invoke-AndroidTool $aapt ($link + "$run/res.zip")
 
 $sources = Get-ChildItem -LiteralPath "$PSScriptRoot/src", "$run/generated" -Filter '*.java' -File -Recurse |
     Sort-Object FullName | Select-Object -ExpandProperty FullName
 Invoke-AndroidTool $javac (@('-encoding', 'UTF-8', '-source', '8', '-target', '8', '-bootclasspath', "$androidJar;$BuildTools/core-lambda-stubs.jar",
-                           '-g:none', '-d', "$run/classes") + $sources)
+                           '-cp', ($media.Jars -join ';'), '-g:none', '-d', "$run/classes") + $sources)
 [IO.Compression.ZipFile]::CreateFromDirectory("$run/classes", "$run/classes.jar")
-Invoke-AndroidTool $java @('-cp', $d8, 'com.android.tools.r8.D8', '--release', '--min-api', '26',
-                           '--lib', $androidJar, '--output', "$run/dex", "$run/classes.jar")
+Invoke-AndroidTool $java (@('-cp', $d8, 'com.android.tools.r8.D8', '--release', '--min-api', '26',
+                            '--lib', $androidJar, '--output', "$run/dex", "$run/classes.jar") + $media.Jars)
 
 $apk = [IO.Compression.ZipFile]::Open($unsigned, [IO.Compression.ZipArchiveMode]::Update)
 try {
-    $dex = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-        $apk, "$run/dex/classes.dex", 'classes.dex', [IO.Compression.CompressionLevel]::NoCompression)
-    $dex.LastWriteTime = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+    if (!(Test-Path -LiteralPath "$run/dex/classes.dex")) { throw 'D8 did not produce classes.dex' }
+    foreach ($file in Get-ChildItem -LiteralPath "$run/dex" -File -Filter 'classes*.dex' | Sort-Object Name) {
+        $dex = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $apk, $file.FullName, $file.Name, [IO.Compression.CompressionLevel]::NoCompression)
+        $dex.LastWriteTime = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+    }
 } finally { $apk.Dispose() }
 Invoke-AndroidTool $align @('-p', '4', $unsigned, $aligned)
+if ($UnsignedOnly) {
+    Get-FileHash -LiteralPath $aligned -Algorithm SHA256 | Format-List Path, Hash
+    return
+}
 
 # Reuse the local installation identity so updates retain the phone's settings and history.
+New-Item -ItemType Directory -Path $release, $keys -Force | Out-Null
 if (!(Test-Path -LiteralPath $store)) {
     if (!(Test-Path -LiteralPath $passwordFile)) {
         $random = [Security.Cryptography.RandomNumberGenerator]::GetBytes(32)

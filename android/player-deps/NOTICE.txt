@@ -1,0 +1,33 @@
+Kankan Node — third-party software
+
+The Android client incorporates the following unmodified library components
+under the Apache License, Version 2.0. See LICENSE-2.0.txt in this directory.
+Exact Maven artifacts and SHA-256 digests are listed in artifacts.sha256.
+
+AndroidX Media3 1.9.4 (ExoPlayer, HLS, common, extractor, datasource, decoder,
+database, container) — The Android Open Source Project
+https://github.com/androidx/media/tree/1.9.4
+
+AndroidX Core, Architecture Components, Lifecycle, Annotation, Collection,
+Concurrent Futures, ExifInterface and VersionedParcelable
+The Android Open Source Project
+https://developer.android.com/jetpack/androidx
+
+Guava 33.3.1-android and failureaccess 1.0.2 — Google LLC
+https://github.com/google/guava
+
+Kotlin standard library 1.8.0 and JetBrains annotations 13.0 — JetBrains s.r.o.
+https://github.com/JetBrains/kotlin
+https://github.com/JetBrains/java-annotations
+
+These notices do not grant rights to playlists, programme data, artwork or
+third-party broadcasts.
+
+VsTV 2.2.3 — https://github.com/vesaaa/vstv/tree/v2.2.3
+Copyright (c) 2020-PRESENT yaoxieyoulei
+Copyright (c) 2026 vesaaa (vstv fork)
+MIT, see LICENSE-VSTV.txt. VsTvPlayback.java and numeric input in LiveActivity.java
+adapt buffer settings, decoder fallback, error messages and channel key handling
+from Media3VideoPlayer.kt, VideoPlayerState.kt and PanelChannelNoSelectScreen.kt.
+Changes include Java conversion, capped memory, Android Handler scheduling and
+Media3 error mapping. This is not an official release of VsTV or myTV.

@@ -109,7 +109,8 @@ public class MainActivity extends Activity {
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.icon);
         title.addView(logo,dp(40),dp(40));round(logo,INK,12);logo.setClipToOutline(true);
         TextView heading=label(title,"看看检测",23,INK,true);flex(heading);pad(heading,10,0);
-        label(title,tv?"KANKAN   /   TV":"KANKAN   /   02",11,GREEN,true);
+        TextView back=action(title,"返回直播",WHITE,GREEN,v->onBackPressed());
+        back.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
         LinearLayout left=page,right=page;
         if(tv) {
             LinearLayout cols=box(page,true); cols.setGravity(Gravity.TOP);
@@ -247,12 +248,12 @@ public class MainActivity extends Activity {
             summary.append(" · 后台位置权限已关闭");
         auto.setVisibility(tv?View.GONE:View.VISIBLE);
         auto.setText(enabled?"自动检测已开启  ·  点击关闭":"开启充电时自动检测");
-        pickProfile.setText(("all".equals(selection)?"本省 + 全国":"cn".equals(selection)?"仅全国":"hn".equals(selection)?"仅河南":"仅本省")+"    ▾");
+        pickProfile.setText(("extra".equals(selection)?"扩展列表":"all".equals(selection)?"本省 + 全国":"cn".equals(selection)?"仅全国":"hn".equals(selection)?"仅河南":"仅本省")+"    ▾");
         localInfo.setText("本省 "+localCount+" 条    ·    全国 "+nationalCount+" 条    ·    选中 "+entries.size()+" 条");
         String hint=localCount==0?"本省暂无列表，可导入 M3U；全国列表可独立检测。":
             Lists.file(this,Lists.localId(this)).getBaseFile().exists()?"本省使用导入的列表":"本省使用河南订阅";
         if(prefs.getBoolean("stale.hn",false)||prefs.getBoolean("stale.cn",false))hint+=" · 刷新失败，沿用缓存";
-        source.setText(hint);
+        source.setText("extra".equals(selection)?"在直播页的来源菜单中重新导入扩展列表。":hint);
     }
 
     void sendReport() {
@@ -421,6 +422,7 @@ public class MainActivity extends Activity {
     }
     void fetchList(Uri uri) {
         if(blocked())return;
+        if(uri==null&&"extra".equals(selection)){toast("请在直播页的来源菜单重新导入扩展列表");return;}
         if(uri==null&&!Node.atHome(this)){toast("请先连接检测网络");return;}
         if(MonitorJob.scheduled(this)) {toast("更换播放列表前请先关闭自动检测");return;}
         if(uri!=null&&"00".equals(Node.region(this))) {toast("请先选择省份，再导入本省列表");locationDialog("00","unknown");return;}
