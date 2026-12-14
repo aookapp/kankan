@@ -1,0 +1,351 @@
+{
+  "schema": 1,
+  "source": "https://profile.aptv.app/",
+  "purpose": "仅供有权使用的用户在匹配的运营商宽带上进行播放测试。可下载清单不等于当地线路可播。",
+  "userAgent": "AptvPlayer/1.5.15",
+  "routes": [
+    {
+      "region": "11",
+      "carrier": "mobile",
+      "name": "北京移动",
+      "id": "bjyd",
+      "url": "https://itv.aptv.app/china-iptv/bjyd.m3u"
+    },
+    {
+      "region": "13",
+      "carrier": "mobile",
+      "name": "河北移动",
+      "id": "hebyd",
+      "url": "https://itv.aptv.app/china-iptv/hebyd.m3u"
+    },
+    {
+      "region": "14",
+      "carrier": "mobile",
+      "name": "山西移动",
+      "id": "shxyd",
+      "url": "https://itv.aptv.app/china-iptv/shxyd.m3u"
+    },
+    {
+      "region": "15",
+      "carrier": "mobile",
+      "name": "内蒙古移动",
+      "id": "nmgyd",
+      "url": "https://itv.aptv.app/china-iptv/nmgyd.m3u"
+    },
+    {
+      "region": "15",
+      "carrier": "unicom",
+      "name": "内蒙古联通",
+      "id": "nmglt",
+      "url": "https://itv.aptv.app/china-iptv/nmglt.m3u"
+    },
+    {
+      "region": "21",
+      "carrier": "mobile",
+      "name": "辽宁移动",
+      "id": "lnyd",
+      "url": "https://itv.aptv.app/china-iptv/lnyd.m3u"
+    },
+    {
+      "region": "21",
+      "carrier": "telecom",
+      "name": "辽宁电信",
+      "id": "lndx",
+      "url": "https://itv.aptv.app/china-iptv/lndx.m3u"
+    },
+    {
+      "region": "22",
+      "carrier": "unicom",
+      "name": "吉林联通",
+      "id": "jllt",
+      "url": "https://itv.aptv.app/china-iptv/jllt.m3u"
+    },
+    {
+      "region": "23",
+      "carrier": "mobile",
+      "name": "黑龙江移动",
+      "id": "hljyd",
+      "url": "https://itv.aptv.app/china-iptv/hljyd.m3u"
+    },
+    {
+      "region": "23",
+      "carrier": "telecom",
+      "name": "黑龙江电信",
+      "id": "hljdx",
+      "url": "https://itv.aptv.app/china-iptv/hljdx.m3u"
+    },
+    {
+      "region": "31",
+      "carrier": "mobile",
+      "name": "上海移动",
+      "id": "shyd",
+      "url": "https://itv.aptv.app/china-iptv/shyd.m3u"
+    },
+    {
+      "region": "31",
+      "carrier": "unicom",
+      "name": "上海联通",
+      "id": "shlt",
+      "url": "https://itv.aptv.app/china-iptv/shlt.m3u"
+    },
+    {
+      "region": "32",
+      "carrier": "mobile",
+      "name": "江苏移动",
+      "id": "jsyd",
+      "url": "https://itv.aptv.app/china-iptv/jsyd.m3u"
+    },
+    {
+      "region": "32",
+      "carrier": "unicom",
+      "name": "江苏联通",
+      "id": "jslt",
+      "url": "https://itv.aptv.app/china-iptv/jslt.m3u"
+    },
+    {
+      "region": "33",
+      "carrier": "mobile",
+      "name": "浙江移动",
+      "id": "zjyd",
+      "url": "https://itv.aptv.app/china-iptv/zjyd.m3u"
+    },
+    {
+      "region": "33",
+      "carrier": "unicom",
+      "name": "浙江联通",
+      "id": "zjlt",
+      "url": "https://itv.aptv.app/china-iptv/zjlt.m3u"
+    },
+    {
+      "region": "34",
+      "carrier": "mobile",
+      "name": "安徽移动",
+      "id": "ahyd",
+      "url": "https://itv.aptv.app/china-iptv/ahyd.m3u"
+    },
+    {
+      "region": "34",
+      "carrier": "unicom",
+      "name": "安徽联通",
+      "id": "ahlt",
+      "url": "https://itv.aptv.app/china-iptv/ahlt.m3u"
+    },
+    {
+      "region": "35",
+      "carrier": "mobile",
+      "name": "福建移动",
+      "id": "fjyd",
+      "url": "https://itv.aptv.app/china-iptv/fjyd.m3u"
+    },
+    {
+      "region": "35",
+      "carrier": "telecom",
+      "name": "福建电信",
+      "id": "fjdx",
+      "url": "https://itv.aptv.app/china-iptv/fjdx.m3u"
+    },
+    {
+      "region": "35",
+      "carrier": "unicom",
+      "name": "福建联通",
+      "id": "fjlt",
+      "url": "https://itv.aptv.app/china-iptv/fjlt.m3u"
+    },
+    {
+      "region": "36",
+      "carrier": "mobile",
+      "name": "江西移动",
+      "id": "jxyd",
+      "url": "https://itv.aptv.app/china-iptv/jxyd.m3u"
+    },
+    {
+      "region": "36",
+      "carrier": "telecom",
+      "name": "江西电信",
+      "id": "jxdx",
+      "url": "https://itv.aptv.app/china-iptv/jxdx.m3u"
+    },
+    {
+      "region": "36",
+      "carrier": "unicom",
+      "name": "江西联通",
+      "id": "jxlt",
+      "url": "https://itv.aptv.app/china-iptv/jxlt.m3u"
+    },
+    {
+      "region": "37",
+      "carrier": "mobile",
+      "name": "山东移动",
+      "id": "sdyd",
+      "url": "https://itv.aptv.app/china-iptv/sdyd.m3u"
+    },
+    {
+      "region": "37",
+      "carrier": "telecom",
+      "name": "山东电信",
+      "id": "sddx",
+      "url": "https://itv.aptv.app/china-iptv/sddx.m3u"
+    },
+    {
+      "region": "41",
+      "carrier": "mobile",
+      "name": "河南移动",
+      "id": "hnyd",
+      "url": "https://itv.aptv.app/china-iptv/hnyd.m3u"
+    },
+    {
+      "region": "41",
+      "carrier": "telecom",
+      "name": "河南电信",
+      "id": "hndx",
+      "url": "https://itv.aptv.app/china-iptv/hndx.m3u"
+    },
+    {
+      "region": "42",
+      "carrier": "mobile",
+      "name": "湖北移动",
+      "id": "hbyd",
+      "url": "https://itv.aptv.app/china-iptv/hbyd.m3u"
+    },
+    {
+      "region": "42",
+      "carrier": "unicom",
+      "name": "湖北联通",
+      "id": "hblt",
+      "url": "https://itv.aptv.app/china-iptv/hblt.m3u"
+    },
+    {
+      "region": "43",
+      "carrier": "mobile",
+      "name": "湖南移动",
+      "id": "hunyd",
+      "url": "https://itv.aptv.app/china-iptv/hunyd.m3u"
+    },
+    {
+      "region": "44",
+      "carrier": "mobile",
+      "name": "广东移动",
+      "id": "gdyd",
+      "url": "https://itv.aptv.app/china-iptv/gdyd.m3u"
+    },
+    {
+      "region": "44",
+      "carrier": "unicom",
+      "name": "广东联通",
+      "id": "gdlt",
+      "url": "https://itv.aptv.app/china-iptv/gdlt.m3u"
+    },
+    {
+      "region": "45",
+      "carrier": "mobile",
+      "name": "广西移动",
+      "id": "gxyd",
+      "url": "https://itv.aptv.app/china-iptv/gxyd.m3u"
+    },
+    {
+      "region": "50",
+      "carrier": "mobile",
+      "name": "重庆移动",
+      "id": "cqyd",
+      "url": "https://itv.aptv.app/china-iptv/cqyd.m3u"
+    },
+    {
+      "region": "50",
+      "carrier": "unicom",
+      "name": "重庆联通",
+      "id": "cqlt",
+      "url": "https://itv.aptv.app/china-iptv/cqlt.m3u"
+    },
+    {
+      "region": "51",
+      "carrier": "mobile",
+      "name": "四川移动",
+      "id": "scyd",
+      "url": "https://itv.aptv.app/china-iptv/scyd.m3u"
+    },
+    {
+      "region": "51",
+      "carrier": "telecom",
+      "name": "四川电信",
+      "id": "scdx",
+      "url": "https://itv.aptv.app/china-iptv/scdx.m3u"
+    },
+    {
+      "region": "51",
+      "carrier": "unicom",
+      "name": "四川联通",
+      "id": "sclt",
+      "url": "https://itv.aptv.app/china-iptv/sclt.m3u"
+    },
+    {
+      "region": "52",
+      "carrier": "mobile",
+      "name": "贵州移动",
+      "id": "gzyd",
+      "url": "https://itv.aptv.app/china-iptv/gzyd.m3u"
+    },
+    {
+      "region": "53",
+      "carrier": "mobile",
+      "name": "云南移动",
+      "id": "ynyd",
+      "url": "https://itv.aptv.app/china-iptv/ynyd.m3u"
+    },
+    {
+      "region": "61",
+      "carrier": "mobile",
+      "name": "陕西移动",
+      "id": "sxyd",
+      "url": "https://itv.aptv.app/china-iptv/sxyd.m3u"
+    },
+    {
+      "region": "62",
+      "carrier": "mobile",
+      "name": "甘肃移动",
+      "id": "gsyd",
+      "url": "https://itv.aptv.app/china-iptv/gsyd.m3u"
+    }
+  ],
+  "migu": "https://raw.githubusercontent.com/YanG-1989/m3u/refs/heads/main/Migu.m3u",
+  "trimLabels": [
+    "hunyd"
+  ],
+  "origins": [
+    "024c32a0f99c8f9601ca0622fafc0497360a387d3d1e6089ecb875aa8a19bdc1",
+    "09fc21b1ef931287421eae22a4ef94a2eb9225d2fbb82c5d91fd87bcb32978f0",
+    "1ee771f140b476aec17807953d4b5369e0fd2b2d8936ec2cf7e93075bf267346",
+    "21632f5f6ab7a1397cbbf0dec6fec11bcdefd38c3a7970b11af9fb1ace8c0393",
+    "373bbdca7f25d478b5605e6bcb73d12cf5169dd491bdca244df96432d84dc9cb",
+    "38d4e92e03ff00a0f721162b110d5e99d06dfc3d88221be0271f97c63764bded",
+    "38ea707b11a60d44cf3eaa2066acde07cb56d89b5f60a57a8634694055b6f558",
+    "406e43b260d9efadaf35556f3312a6f33380df9dc986e4976cb3a82da5779684",
+    "4b48a21ad16385c0bb75499ee590a1ba425efed98732f83bdc7d9a43127a9a10",
+    "526a937064aad9e7ea9fd6a9542ac6f68de7deceae744ded5ccb1529178ed609",
+    "59a803b7c5cbcf462c4b3d553362b6c1fc5e994cece3976003ee60de105f1e73",
+    "607dec47afa68b64aaefe39e996cb48984c79cb4865b339d9ebbea3ffcf4635d",
+    "640d27fe7601996bbd98109bdc4965969a91b6ff0463209bb07103b8bec80a74",
+    "7b2ea1a01589a7b62b6fd7a263f6adb8ce067e2c1080211703420b2feac793a0",
+    "85a9ab772dc71d7543a463426a10ab88a363a585deb83c96cece03bf8291b4e7",
+    "8628ed747d3fc18a6e53216f0e1992c82444e06710d9900e3e729a5b81e12182",
+    "86444976b415045fff599d0ee5ba8fdc569229b1f100382cd55d60faf4894cba",
+    "891fe926a6627e189244000ff92cee9fd64fc65d2ca36d5c8428593d0948a758",
+    "909f80f4faa905094d60d7782cf1b3ef8a1ecc010e773edde1218b807ca3127c",
+    "b0796957016265f1bfc50a701e2c2e507daf12906bae16d749b7ef72d876382c",
+    "b09befc7540b278d4832a0c6143c97f753c2bd682f12a07c997508aa94bebbc8",
+    "b72e8179f7d1648fe6159eebd04c5212c13a0e0ec7f10cf3c7e40c191ef35423",
+    "c9713736b119150c814a66ac4ff7530fecd41a47e86bc971b7d07a7c38238631",
+    "cca180eb740dd05d55efbbad29840430fa88fd18df35aa46807b70ef67e2e94e",
+    "ccad2d4f23db361782e231be1eda0a133c1f0ac0eae3036c30c8bf146b74c477",
+    "ce14de2da1f5e4c027944bd0b12982b97ca81bff8006916341535f89df7b1e3d",
+    "d2ef69c356f0a8a0a09792ca619f58a63312982ec34b37c00626f7edde0e58f3",
+    "d6331b9192b807134826f0a2da04cd24c4904590d5588aa21db061108a53baba",
+    "d701f1ae74cd71f2e0ea7b2fde84883bc282ded9c3a4dcd0b16759f931a70f5c",
+    "d7ec461158d203079af4aec065423832d11c22dc2e2ccff67e3da972f76d37cd",
+    "dfd60dad755485e5b23692cde73255ac3caebcbfcfce9d8dd1a4ea8eacc0d960",
+    "eb9abb62ee4144c10763e7416fa8d38dec0ceab49c111510db39a506f507039e",
+    "ef39c38f7d203db75e85b4067edb3cb11b3b0d44a30503f4944d44125f8f0492",
+    "f1f6cefd33c92428efdc17d7a0ecd4517682c097ea40fca6d35d30e80f85927c",
+    "fc0295187c04c6680ca354a4a644ca4c1210e3b3acd67eb16fc82eb820186e63",
+    "fef44fa73ed5f70dd96c969e456cbe56a8d4d1f3dd486aaa9c8c0d0673cbcb7f"
+  ]
+}

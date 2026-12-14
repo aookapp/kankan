@@ -27,11 +27,13 @@ jobs:
           KANKAN_HOME_URL: ${{ secrets.KANKAN_HOME_URL }}
           KANKAN_HOME_READ_TOKEN: ${{ secrets.KANKAN_HOME_READ_TOKEN }}
         run: npm run update
+      - name: Refresh regional subscription directory
+        run: node scripts/regions.js
       - name: Publish validated files
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add hn.m3u cn.m3u epg.xml
+          git add hn.m3u cn.m3u epg.xml regions.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Auto update IPTV and EPG"
           git push
