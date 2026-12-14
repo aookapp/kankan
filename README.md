@@ -2,6 +2,12 @@
 
 [English](README.en.md)
 
+<img src="https://github.com/aookapp/kankan/raw/v2.0.0/android/res/mipmap-xxxhdpi/ic_launcher.png" width="64" height="64" align="left" alt="看看TV 黄色双眼">
+
+**[下载看看TV 2.0.0 安卓通用版](https://github.com/aookapp/kankan/releases/download/v2.0.0/KankanCommunity-2.0.0.apk)**  ·  [安装说明与校验文件](https://github.com/aookapp/kankan/releases/tag/v2.0.0)  ·  [播放器源码](https://github.com/aookapp/kankan/tree/release/community)
+
+Android 6.0 及以上手机和电视共用。通用版不带频道，打开“我的频道”添加直播链接或 M3U 订阅。遥控器按确认键选台、上下键换台，长辈模式可放大台号和按钮。
+
 Kankan 根据一份频道模板生成两份 M3U 播放列表和一份 XMLTV 节目单。可在本地运行，也可以通过 GitHub Actions 定时更新。程序处理链接和节目元数据，不托管音视频。
 
 ## 选择播放列表

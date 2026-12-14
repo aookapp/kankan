@@ -2,6 +2,12 @@
 
 [简体中文](README.md)
 
+<img src="https://github.com/aookapp/kankan/raw/v2.0.0/android/res/mipmap-xxxhdpi/ic_launcher.png" width="64" height="64" align="left" alt="Kankan TV yellow icon">
+
+**[Download Kankan TV 2.0.0 for Android](https://github.com/aookapp/kankan/releases/download/v2.0.0/KankanCommunity-2.0.0.apk)**  ·  [Release notes and checksums](https://github.com/aookapp/kankan/releases/tag/v2.0.0)  ·  [Player source](https://github.com/aookapp/kankan/tree/release/community)
+
+One package supports phones and TVs running Android 6.0 or later. The Community edition has no bundled channels. Add a stream or M3U subscription in My Channels. Use OK to browse, Up and Down to change channels, and the large controls option for better visibility.
+
 Kankan builds two M3U playlists and a shared XMLTV guide from a channel template. Run it locally or schedule updates with GitHub Actions. It processes URLs and programme metadata and does not host audio or video.
 
 ## Choose a playlist
