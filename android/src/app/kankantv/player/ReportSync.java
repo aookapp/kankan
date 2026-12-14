@@ -28,8 +28,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class ReportSync {
     static final String DEFAULT_ORIGIN = "https://node.example.org";
     static final String HOST = "sync.host";
-    static final String STATUS = "sync.status";
-    static final String TIME = "sync.time";
+    static final String STATUS = "sync.http.status";
+    static final String TIME = "sync.http.time";
     private static final String TOKEN = "sync.sealed";
     private static final String IV = "sync.iv";
     private static final String ALIAS = "kankan.report.v1";
@@ -104,20 +104,10 @@ final class ReportSync {
         JSONObject row = new JSONObject(stored);
         long time = row.optLong("time");
         if (time <= now - 7L * 86400000 || time > now || !row.has("ok")) return null;
-        boolean ok = row.getBoolean("ok");
-        return new JSONObject().put("id", id).put("time", time).put("ok", ok)
-                .put("firstMs", ok ? row.getInt("firstMs") : -1)
-                .put("width", ok ? row.getInt("width") : 0)
-                .put("height", ok ? row.getInt("height") : 0);
-    }
-
-    static JSONObject payload(SharedPreferences p, List<Catalog.Entry> entries, long now) throws JSONException {
-        JSONArray samples = new JSONArray();
-        for (Catalog.Entry entry : entries) {
-            JSONObject item = sample(p.getString("r." + entry.id, null), entry.id, now);
-            if (item != null) samples.put(item);
-        }
-        return new JSONObject().put("samples", samples);
+        if (!row.has("status") || !row.has("responseMs")) return null;
+        int code=row.getInt("status");
+        return new JSONObject().put("id", id).put("time", time).put("ok", code==200 || code==206)
+                .put("status", code).put("responseMs", row.getInt("responseMs"));
     }
 
     static List<JSONObject> batches(Context c, long now) throws JSONException {
@@ -140,7 +130,7 @@ final class ReportSync {
             if (item == null) continue;
             if (items.length() == MAX_BATCH) items = new JSONArray();
             if (items.length() == 0) {
-                JSONObject body = new JSONObject().put("samples", items);
+                JSONObject body = new JSONObject().put("metric","http").put("samples", items);
                 if (!family) body.put("profile", profile).put("region", region).put("carrier", carrier);
                 bodies.add(body);
             }

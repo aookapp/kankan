@@ -30,3 +30,11 @@
 - GET /v1/community 要求报表只读令牌，仅返回近七天分组汇总。投稿未经设备认证，不提供用户或设备去重，不驱动家庭订阅排序。家庭写入与读取接口继续使用原有独立凭据。
 - 地区数据来自 [ip2region](https://github.com/lionsoul2014/ip2region/tree/90ffc814a235c539d554a55fa01593769cbecf1f)。运行 `python -B server/region_db.py <缓存目录> <产物目录> --download` 构建省级数据，将 regions.bin 和上游 LICENSE.md 与 region_db.py 一同部署。源文件哈希固定，服务运行时不向第三方发送地址。地区表缺失不会阻断家庭服务。
 - 当采用现有 Cloudflare Tunnel 时，保留隧道和回环服务，无需配置新公网端口或变更其他站点。
+
+## 1.3 HTTP 链接检测
+
+手机继续使用家庭和社区各自的接口。新版 POST 的顶层字段 metric 为 http，单条结果只能包含 id、time、ok、status、responseMs。只有 200 和 206 标记为可达。未收到 HTTP 状态时 status 为 0。服务器按来源和指标分表，旧版试播结果不作为 HTTP 样本。
+
+只读请求使用 /v1/quality?metric=http 或 /v1/community?metric=http。无参数请求保留历史试播语义。网页版默认显示 HTTP 结果，可切换到旧版记录。河南列表优先使用家庭节点的链接检测结果。在没有任何有效 HTTP 样本时才回退到历史试播数据，社区投稿不参与家庭排序。
+
+先更新服务并保留原数据库和配置，再使用 1.3 客户端上传。1.2 服务不接受新增指标。
