@@ -16,7 +16,7 @@ function streamId(url) {
   return createHash('sha256').update(key).digest('hex');
 }
 
-async function readScores(response, now) {
+async function readScores(response, now, http) {
   if (!response.ok || !response.body) throw new Error('Report unavailable');
   const chunks = [];
   let bytes = 0;
@@ -27,21 +27,37 @@ async function readScores(response, now) {
   }
   const { samples } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   if (!Array.isArray(samples) || samples.length > 2000) throw new Error('Invalid report');
+  // Older servers may ignore the query. Never label first-frame data as HTTP.
+  if (http && (!samples.length || samples.every(row => Number.isInteger(row?.firstMs) &&
+      !('status' in row) && !('responseMs' in row)))) return null;
   const scores = new Map();
   const ids = new Set();
-  for (const { id, time, ok, firstMs, passes, samples: count } of samples) {
+  for (const row of samples) {
+    const { id, time, ok, firstMs, status, responseMs, passes, samples: count } = row;
     if (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id) || ids.has(id) ||
         !Number.isSafeInteger(time) || typeof ok !== 'boolean' ||
         !Number.isSafeInteger(count) || count < 1 ||
-        !Number.isSafeInteger(passes) || passes < Number(ok) || passes > count ||
-        !Number.isInteger(firstMs) || (ok ? firstMs < 0 || firstMs > 15000 : firstMs !== -1)) {
+        !Number.isSafeInteger(passes) || passes < Number(ok) || passes > count) {
       throw new Error('Invalid sample');
+    }
+    if (http) {
+      if ('firstMs' in row || 'width' in row || 'height' in row ||
+          !Number.isInteger(status) || (status !== 0 && (status < 100 || status > 599)) ||
+          ok !== (status === 200 || status === 206) ||
+          !Number.isInteger(responseMs) || responseMs < 0 || responseMs > 60000) {
+        throw new Error('Invalid HTTP sample');
+      }
+    } else if ('status' in row || 'responseMs' in row ||
+               !Number.isInteger(firstMs) || (ok ? firstMs < 0 || firstMs > 15000 : firstMs !== -1)) {
+      throw new Error('Invalid playback sample');
     }
     ids.add(id);
     if (!ok || time > now || now - time >= WEEK_MS) continue;
-    // Mirror Node.ranked on Android. Unmeasured or failed URLs retain source priority.
     const rate = Math.floor((passes + 1) * 100 / (count + 2));
-    scores.set(id, 1 + rate * 20000 + 15000 - firstMs);
+    // One percentage point outweighs the full latency range, within each metric.
+    const ceiling = http ? 60000 : 15000;
+    const latency = http ? responseMs : firstMs;
+    scores.set(id, 1 + rate * (http ? 60001 : 20000) + ceiling - latency);
   }
   return scores;
 }
@@ -52,16 +68,24 @@ async function loadHomeQuality(env = process.env, request = fetch, warn = consol
   if (!base && !token) return new Map();
   try {
     if (!token || !/^https:\/\/[^/?#@\\\s]+\/?$/i.test(base)) throw new Error('Invalid configuration');
-    const endpoint = new URL('/v1/quality', base);
-    const response = await request(endpoint, {
+    // Both reads share the same deadline and origin. Never retry a rejected token.
+    const signal = AbortSignal.timeout(10000);
+    const read = path => request(new URL(path, base), {
       method: 'GET',
       redirect: 'error',
-      signal: AbortSignal.timeout(10000),
+      signal,
+      cache: 'no-store',
       headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
     });
-    return await readScores(response, Date.now());
+    const response = await read('/v1/quality?metric=http');
+    if (response.status !== 404) {
+      const scores = await readScores(response, Date.now(), true);
+      // All-failed HTTP reports intentionally suppress stale playback successes.
+      if (scores !== null) return scores;
+    }
+    return await readScores(await read('/v1/quality'), Date.now(), false);
   } catch {
-    warn('家庭试播记录不可用，沿用原有筛选规则。');
+    warn('家庭检测记录不可用，沿用原有筛选规则。');
     return new Map();
   }
 }

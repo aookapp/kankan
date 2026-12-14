@@ -10,6 +10,8 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+import java.util.concurrent.*;
 import org.json.*;
 
 final class Node {
@@ -22,9 +24,9 @@ final class Node {
     static String region(Context c) { return prefs(c).getString("region","00"); }
     static String carrier(Context c) { return prefs(c).getString("carrier","unknown"); }
     static String resultKey(Context c,String id) {
-        return "r."+region(c)+"."+carrier(c)+"."+id;
+        return "r.http."+region(c)+"."+carrier(c)+"."+id;
     }
-    static String offsetKey(Context c) {return "offset."+region(c)+"."+carrier(c)+"."+profile(c);}
+    static String offsetKey(Context c) {return "offset.http."+region(c)+"."+carrier(c)+"."+profile(c);}
     static List<Catalog.Entry> henan(Context c) { return Lists.one(c,"hn"); }
     static volatile int current,planned;
     static String resumeKey(Context c) { return "continue."+offsetKey(c); }
@@ -113,7 +115,7 @@ final class Node {
             long age = System.currentTimeMillis() - row.optLong("time");
             if (age >= 0 && age < 7L * 86400000 && row.optBoolean("ok")) {
                 int rate = (row.optInt("passes") + 1) * 100 / (row.optInt("samples") + 2);
-                priority.put(e.id, 1 + rate * 20000 + Math.max(0,15000 - row.optInt("firstMs")));
+                priority.put(e.id, 1 + rate * 60001 + Math.max(0,60000 - row.optInt("responseMs")));
             }
         }
         return Catalog.ranked(header, entries, priority);
@@ -156,7 +158,7 @@ final class Node {
                     String message;
                     try { message = run(c, n, user, signal, Playback::play); }
                     catch (Exception e) { message = "检测中断，已保留完成的记录"; }
-                    prefs(c).edit().putString("last", message).putLong("ended", System.currentTimeMillis()).apply();
+                    prefs(c).edit().putString("last.http", message).putLong("ended.http", System.currentTimeMillis()).apply();
                     status = message;
                 }
             } finally {
@@ -168,6 +170,7 @@ final class Node {
         return true;
     }
 
+    static final int PARALLEL = 6;
     interface Player {
         Playback.Result play(Context c, Network n, String url, AtomicBoolean signal);
     }
@@ -185,33 +188,60 @@ final class Node {
         current=prior;
         planned=entries.size();
         int count = 0, passed = prior==0 ? 0 : p.getInt(resume+".ok",0);
-        for (Catalog.Entry item : batch) {
-            if (signal.get()) return "已停止 · 完成 " + (prior+count) + " 条";
-            if (!n.equals(wifi(c)) || !atHome(c)) return "检测网络已断开";
-            if (!user && !charging(c)) return "已停止充电";
-            status = (prior + count + 1) + " / " + planned + "    " + item.name;
-            Playback.Result r = player.play(c, n, item.url, signal);
-            if (signal.get() || !n.equals(wifi(c)) || !atHome(c) || (!user && !charging(c)))
-                return "已停止 · 完成 " + (prior+count) + " 条";
-            String key = resultKey(c,item.id);
-            JSONObject row = new JSONObject(p.getString(key, "{}"));
-            row.put("samples", row.optInt("samples") + 1);
-            row.put("passes", row.optInt("passes") + (r.ok ? 1 : 0));
-            row.put("ok", r.ok).put("reason", r.reason).put("firstMs", r.firstMs);
-            row.put("width", r.width).put("height", r.height).put("time", System.currentTimeMillis());
-            count++;
-            if (r.ok) passed++;
-            SharedPreferences.Editor save=p.edit().putInt(cursor,(offset+count)%entries.size()).putString(key,row.toString());
-            save.putInt(resume,batch.size()-count).putInt(resume+".stamp",stamp).putInt(resume+".ok",passed);
-            save.apply();
-            current=prior+count;
+        // Keep network work parallel, but commit only a contiguous prefix for resume.
+        ExecutorService workers=Executors.newFixedThreadPool(PARALLEL);
+        CompletionService<Integer> completed=new ExecutorCompletionService<>(workers);
+        AtomicReferenceArray<Playback.Result> results=new AtomicReferenceArray<>(batch.size());
+        int launched=0, finished=0;
+        try {
+            while (count<batch.size()) {
+                if (signal.get()) return "已停止 · 完成 " + current + " 条";
+                if (!n.equals(wifi(c)) || !atHome(c)) { signal.set(true); return "检测网络已断开"; }
+                if (!user && !charging(c)) {signal.set(true); return "已停止充电";}
+                while (launched<batch.size() && launched-finished<PARALLEL && launched-count<2*PARALLEL && !signal.get()) {
+                    final int index=launched++;
+                    completed.submit(()->{
+                        if (!signal.get()) results.set(index,player.play(c,n,batch.get(index).url,signal));
+                        return index;
+                    });
+                }
+                if(signal.get()) return "已停止 · 完成 "+current+" 条";
+                Future<Integer> next=completed.poll(150,TimeUnit.MILLISECONDS);
+                if (next==null) continue;
+                int index=next.get();
+                finished++;
+                if (signal.get() || !n.equals(wifi(c)) || !atHome(c) || (!user && !charging(c)))
+                    return "已停止 · 完成 " + current + " 条";
+                status=(prior+finished)+" / "+planned+"    "+batch.get(index).name+" · "+results.get(index).reason;
+                if (results.get(count)==null) continue;
+                SharedPreferences.Editor save=p.edit();
+                while (count<batch.size() && results.get(count)!=null) {
+                    Catalog.Entry item=batch.get(count);
+                    Playback.Result r=results.get(count);
+                    String key=resultKey(c,item.id);
+                    JSONObject row=new JSONObject(p.getString(key,"{}"));
+                    row.put("samples",row.optInt("samples")+1);
+                    row.put("passes",row.optInt("passes")+(r.ok?1:0));
+                    row.put("ok",r.ok).put("reason",r.reason).put("status",r.status);
+                    row.put("responseMs",r.responseMs).put("time",System.currentTimeMillis());
+                    save.putString(key,row.toString());
+                    count++;
+                    if(r.ok) passed++;
+                }
+                save.putInt(cursor,(offset+count)%entries.size()).putInt(resume,batch.size()-count)
+                    .putInt(resume+".stamp",stamp).putInt(resume+".ok",passed).apply();
+                current=prior+count;
+            }
+        } finally {
+            if(count<batch.size()) signal.set(true);
+            workers.shutdownNow();
         }
         if (ReportSync.privateMode(c) && !signal.get()) {
             syncing = true;
             status = "正在同步检测结果";
             ReportSync.upload(c, n, signal);
         }
-        return "完成 " + (prior+count) + " 条 · " + passed + " 条可播";
+        return "完成 " + (prior+count) + " 条 · " + passed + " 条可达";
     }
 
     static JSONArray report(Context c, List<Catalog.Entry> entries) {

@@ -82,6 +82,7 @@ test('Henan generation retains home-confirmed and carrier URLs when the cloud re
   const script = path.resolve(__dirname, '../scripts/index-hn.js');
   const run = spawnSync(process.execPath, ['-e', [
     'global.fetch = async (target, options) => {',
+    '  if (String(target) === "https://example.org/v1/quality?metric=http") return Response.json({ samples: [] });',
     '  if (String(target) === "https://example.org/v1/quality") return Response.json(' +
       JSON.stringify({ samples: [sample(url)] }) + ');',
     '  if (options.method === "POST") return Response.json({ aliveUrls: [] });',
@@ -95,4 +96,73 @@ test('Henan generation retains home-confirmed and carrier URLs when the cloud re
   const result = fs.readFileSync(path.join(cwd, 'hn.m3u'), 'utf8').split(/\r?\n/);
   const related = result.filter(l => l === url || l === carrier || l === url + '/unknown');
   assert.deepEqual(related, [url, carrier]);
+});
+
+const httpSample = (source, changes = {}) => ({
+  id: streamId(source), time: Date.now() - 1000, status: 200, responseMs: 120, ok: true,
+  passes: 1, samples: 1, ...changes,
+});
+
+test('HTTP ranking prefers recent success rate then response time, without mixing legacy scores', async () => {
+  const urls = ['slow', 'fast', 'reliable', 'offline', 'expired'].map(name => url + '/' + name);
+  const samples = [
+    httpSample(urls[0], { responseMs: 250 }),
+    httpSample(urls[1], { status: 206, responseMs: 0 }),
+    httpSample(urls[2], { passes: 4, samples: 4, responseMs: 60000 }),
+    httpSample(urls[3], { ok: false, status: 0, passes: 0 }),
+    httpSample(urls[4], { time: Date.now() - 7 * 86400000 }),
+  ];
+  const calls = [];
+  const scores = await loadHomeQuality(settings, async (endpoint, options) => {
+    calls.push([endpoint.href, options]);
+    return Response.json({ samples });
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], base + '/v1/quality?metric=http');
+  assert.equal(calls[0][1].redirect, 'error');
+  assert.equal(calls[0][1].cache, 'no-store');
+  assert.equal(calls[0][1].headers.Authorization, 'Bearer fixture-token');
+  assert.equal(scores.size, 3);
+  assert.deepEqual(homeCandidates(urls, scores).map(x => x.url), [2, 1, 0, 3, 4].map(i => urls[i]));
+});
+
+test('empty or unsupported HTTP reports fall back once within a shared deadline', async () => {
+  for (const empty of [Response.json({ samples: [] }), new Response(null, { status: 404 })]) {
+    const calls = [];
+    const scores = await loadHomeQuality(settings, async (endpoint, options) => {
+      calls.push([endpoint.href, options.signal]);
+      return calls.length === 1 ? empty : Response.json({ samples: [sample(url)] });
+    });
+    assert.deepEqual(calls.map(x => x[0]), [base + '/v1/quality?metric=http', base + '/v1/quality']);
+    assert.equal(calls[0][1], calls[1][1]);
+    assert.ok(scores.has(streamId(url)));
+  }
+});
+
+test('an HTTP failure is not silently replaced by old playback success', async () => {
+  let calls = 0;
+  const scores = await loadHomeQuality(settings, async () => {
+    calls++;
+    return Response.json({ samples: [httpSample(url, { status: 403, ok: false, passes: 0 })] });
+  });
+  assert.equal(calls, 1);
+  assert.equal(scores.size, 0);
+});
+
+test('invalid HTTP data and authorization errors stop without retrying or logging secrets', async () => {
+  for (const response of [
+    new Response('fixture-token', { status: 401 }),
+    ...[{ responseMs: -1 }, { responseMs: 60001 }, { responseMs: 1.5 }, { firstMs: 300 },
+      { width: 720 }, { status: 204 }, { status: 600, ok: false, passes: 0 },
+      { status: 200, ok: false, passes: 0 }].map(changes => Response.json({ samples: [httpSample(url, changes)] })),
+    Response.json({ samples: [sample(url), httpSample(url + '/another')] }),
+  ]) {
+    let calls = 0;
+    const warnings = [];
+    const scores = await loadHomeQuality(settings, () => { calls++; return response; }, s => warnings.push(s));
+    assert.equal(calls, 1);
+    assert.equal(scores.size, 0);
+    assert.equal(warnings.length, 1);
+    assert.doesNotMatch(warnings[0], /fixture-token/);
+  }
 });

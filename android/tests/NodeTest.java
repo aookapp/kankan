@@ -91,23 +91,46 @@ public class NodeTest {
         java.util.List<Catalog.Entry> feeds=Catalog.parse("#EXTM3U\n#EXTINF:-1,PrivateChannel\nhttps://example.org/live\n"+
             "#EXTINF:-1,Other\nhttps://example.org/other\n#EXTINF:-1,Stale\nhttps://example.org/stale\n");
         assertEquals("139b4f435dd98910a9212c5c9c0623706d0767bd7d502116ff3298511b5a89c6",feeds.get(0).id);
+        Lists.migrate(ctx);
+        String m3u="#EXTM3U\n";
+        for (Catalog.Entry e:feeds) m3u+=e.info+"\n"+e.url+"\n";
+        Node.save(ctx,m3u.getBytes("UTF-8"),true);
         Node.prefs(ctx).edit().putString("home","PrivateWifi")
-            .putString("r."+feeds.get(0).id,new org.json.JSONObject().put("time",now)
-                .put("ok",true).put("firstMs",500).put("width",1280).put("height",720)
+            .putString(Node.resultKey(ctx,feeds.get(0).id),new org.json.JSONObject().put("time",now)
+                .put("ok",true).put("responseMs",500).put("status",206)
                 .put("reason","PrivateReason").put("ssid","PrivateWifi").put("url",feeds.get(0).url).toString())
-            .putString("r."+feeds.get(1).id,new org.json.JSONObject().put("time",now).put("ok",false).toString())
-            .putString("r."+feeds.get(2).id,new org.json.JSONObject().put("time",now-7L*86400000).put("ok",false).toString())
+            .putString(Node.resultKey(ctx,feeds.get(1).id),new org.json.JSONObject().put("time",now)
+                .put("status",404).put("responseMs",15).put("ok",false).toString())
+            .putString(Node.resultKey(ctx,feeds.get(2).id),new org.json.JSONObject().put("time",now-7L*86400000)
+                .put("status",200).put("responseMs",20).put("ok",true).toString())
             .commit();
-        org.json.JSONObject payload=ReportSync.payload(Node.prefs(ctx),feeds,now);
-        assertEquals(1,payload.length());
+        org.json.JSONObject payload=ReportSync.batches(ctx,now).get(0);
+        assertEquals("http",payload.getString("metric"));
         org.json.JSONArray samples=payload.getJSONArray("samples");
         assertEquals(2,samples.length());
-        assertEquals(6,samples.getJSONObject(0).length());
-        assertEquals(500,samples.getJSONObject(0).getInt("firstMs"));
-        assertEquals(-1,samples.getJSONObject(1).getInt("firstMs"));
+        assertEquals(5,samples.getJSONObject(0).length());
+        assertEquals(500,samples.getJSONObject(0).getInt("responseMs"));
+        assertEquals(206,samples.getJSONObject(0).getInt("status"));
+        assertFalse(samples.getJSONObject(1).getBoolean("ok"));
         assertFalse(payload.toString().contains("Private"));
         assertFalse(payload.toString().contains("example.org"));
-        assertEquals(payload.toString(),ReportSync.payload(Node.prefs(ctx),feeds,now).toString());
+        assertFalse(payload.toString().contains("firstMs"));
+    }
+
+    @Test public void onlyHeadersDetermineReachability() throws Exception {
+        for (int code:new int[]{200,206,204,301,401,403,404,429,500,503}) {
+            java.net.HttpURLConnection connection=new java.net.HttpURLConnection(new java.net.URL("https://example.org/news.m3u8")){
+                public int getResponseCode(){return code;}
+                public boolean usingProxy(){return false;}
+                public void disconnect(){}
+                public void connect(){}
+                public java.io.InputStream getInputStream(){throw new AssertionError("unexpected body read");}
+            };
+            assertEquals(code,Playback.headers(connection,4000));
+            assertEquals("bytes=0-0",connection.getRequestProperty("Range"));
+            assertFalse(connection.getInstanceFollowRedirects());
+            assertEquals(code==200||code==206,new Playback.Result(code,50,"").ok);
+        }
     }
 
     @Test public void bothListsAndResumption() throws Exception {
@@ -149,12 +172,15 @@ public class NodeTest {
         Catalog.Entry e=Node.henan(c).get(0);
         String key=Node.resultKey(c,e.id);
         Node.prefs(c).edit().putString(key,new org.json.JSONObject().put("time",now)
-            .put("ok",false).put("url",e.url).put("ssid","not-sent").toString()).commit();
+            .put("ok",false).put("status",403).put("responseMs",20).put("url",e.url).put("ssid","not-sent").toString()).commit();
         org.json.JSONObject packet=ReportSync.batches(c,now).get(0);
         assertEquals("41",packet.getString("region"));
         assertEquals("mobile",packet.getString("carrier"));
         assertFalse(packet.toString().contains("not-sent"));
-        assertFalse(packet.toString().contains("http"));
+        assertEquals("http",packet.getString("metric"));
+        assertFalse(packet.toString().contains("http:"));
+        assertFalse(packet.toString().contains("https:"));
+        assertFalse(packet.toString().contains("url"));
         Node.prefs(c).edit().putString(ReportSync.HOST,ReportSync.DEFAULT_ORIGIN).commit();
         assertTrue(ReportSync.privateMode(c));
         assertFalse(ReportSync.batches(c,now).get(0).has("region"));
@@ -210,7 +236,7 @@ public class NodeTest {
         Node.prefs(c).edit().putString("home","Lab").putString("profile","all")
             .putString("region","41").putString("carrier","mobile").commit();
         java.util.List<Catalog.Entry> items=Node.load(c);
-        java.util.Set<String> visited=new java.util.HashSet<>();
+        java.util.Set<String> visited=java.util.concurrent.ConcurrentHashMap.newKeySet();
         Node.Player simulated=(ctx,net,url,signal)->{
             assertTrue(visited.add(url));
             return Playback.Result.failed("offline fixture");
@@ -223,13 +249,15 @@ public class NodeTest {
         assertEquals(items.size(),Node.report(c,items).length());
         System.out.println("Full offline cycle: "+visited.size()+" distinct addresses");
         visited.clear();
+        java.util.concurrent.atomic.AtomicInteger calls=new java.util.concurrent.atomic.AtomicInteger();
         Node.run(c,n,true,new java.util.concurrent.atomic.AtomicBoolean(),(ctx,net,url,signal)->{
-            if(visited.size()==25) { signal.set(true);return Playback.Result.failed("cancelled"); }
-            return simulated.play(ctx,net,url,signal);
+            if(calls.incrementAndGet()>25) signal.set(true);
+            return Playback.Result.failed("cancelled");
         });
-        assertEquals(items.size()-25,Node.remaining(c,items));
+        int left=Node.remaining(c,items);
+        assertTrue(left>0 && left<items.size());
         Node.run(c,n,true,new java.util.concurrent.atomic.AtomicBoolean(),simulated);
-        assertEquals(items.size(),visited.size());
+        assertEquals(left,visited.size());
         assertEquals(0,Node.remaining(c,items));
     }
 }

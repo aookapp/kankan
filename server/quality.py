@@ -11,6 +11,7 @@ import time
 from contextlib import closing
 from http import HTTPStatus
 from pathlib import Path
+from urllib.parse import parse_qs
 
 try:
     if __package__:
@@ -23,7 +24,8 @@ except ImportError:
 
 WINDOW = 7 * 86400000
 MAX_BYTES = 512 * 1024
-FIELDS = {"id", "time", "ok", "firstMs", "width", "height"}
+VIDEO_COLUMNS = ("id", "time", "ok", "firstMs", "width", "height")
+HTTP_COLUMNS = ("id", "time", "ok", "status", "responseMs")
 STATIC = {"/": ("index.html", "text/html"), "/report.js": ("report.js", "text/javascript")}
 COMMUNITY = "/v1/community"
 PROFILES = {"hn", "cn", "custom", "all"}
@@ -39,6 +41,7 @@ REGION_CODES = {
 REGIONS = set(REGION_CODES.values()) | {"00"}
 CARRIERS = {"mobile", "unicom", "telecom", "other", "unknown"}
 MAX_COMMUNITY_ROWS = 200_000
+MAX_HTTP_ROWS = 200_000
 
 
 def header_region(env):
@@ -67,7 +70,9 @@ def visitor_region(env):
 class CommunityLimit:
     """Single-worker WSGI quota. The proxy must enforce Cloudflare origin access."""
 
-    def __init__(self):
+    def __init__(self, per_origin=8, global_limit=120):
+        self.per_origin = per_origin
+        self.global_limit = global_limit
         self.lock = threading.Lock()
         self.minute = None
         self.counts = {}
@@ -85,19 +90,18 @@ class CommunityLimit:
                 self.salt = secrets.token_bytes(32)
                 self.counts.clear()
                 self.total = 0
-            if self.total >= 120:
+            if self.total >= self.global_limit:
                 return False
             key = hmac.digest(self.salt, client, "sha256")
             count = self.counts.get(key, 0)
-            if count >= 8:
+            if count >= self.per_origin:
                 return False
             self.counts[key] = count + 1
             self.total += 1
             return True
 
 
-def parse_community(raw, now):
-    body = json.loads(raw)
+def parse_community(body, now, http):
     if type(body) is not dict or set(body) != {"profile", "region", "carrier", "samples"}:
         raise ValueError
     group = []
@@ -106,37 +110,41 @@ def parse_community(raw, now):
         if type(value) is not str or value not in allowed:
             raise ValueError
         group.append(value)
-    return [tuple(group) + row for row in parse_samples(body, now)]
+    return [tuple(group) + row for row in parse_samples(body, now, http)]
 
 
-def parse(raw, now):
-    return parse_samples(json.loads(raw), now)
-
-
-def parse_samples(body, now):
+def parse_samples(body, now, http):
     if type(body) is not dict or set(body) != {"samples"}:
         raise ValueError
     rows = body["samples"]
     if type(rows) is not list or not 1 <= len(rows) <= 2000:
         raise ValueError
+    columns = HTTP_COLUMNS if http else VIDEO_COLUMNS
+    fields = set(columns)
+    numeric = fields - {"id", "ok"}
     values = []
     for row in rows:
-        if type(row) is not dict or set(row) != FIELDS:
+        if type(row) is not dict or set(row) != fields:
             raise ValueError
         if type(row["id"]) is not str or not re.fullmatch("[0-9a-f]{64}", row["id"]):
             raise ValueError
-        if type(row["ok"]) is not bool or any(type(row[k]) is not int
-                for k in ("time", "firstMs", "width", "height")):
+        if type(row["ok"]) is not bool or any(type(row[k]) is not int for k in numeric):
             raise ValueError
         if not now - WINDOW <= row["time"] <= now + 300000:
             raise ValueError
-        if row["ok"]:
+        if http:
+            status = row["status"]
+            if not (status == 0 or 100 <= status <= 599) or not 0 <= row["responseMs"] <= 60000:
+                raise ValueError
+            if row["ok"] != (status in (200, 206)):
+                raise ValueError
+        elif row["ok"]:
             if not (0 <= row["firstMs"] <= 15000 and
                     0 < row["width"] <= 16384 and 0 < row["height"] <= 16384):
                 raise ValueError
         elif (row["firstMs"], row["width"], row["height"]) != (-1, 0, 0):
             raise ValueError
-        values.append(tuple(row[k] for k in ("id", "time", "ok", "firstMs", "width", "height")))
+        values.append(tuple(row[k] for k in columns))
     return values
 
 
@@ -145,7 +153,10 @@ class Store:
         if not all(re.fullmatch(r"[\x21-\x7e]{32,512}", v) for v in (write, read)) or write == read:
             raise ValueError("Configure distinct read and write tokens")
         self.path = path
+        # Bound input work even for malformed JSON, then enforce each metric's own budget.
+        self.community_input = CommunityLimit(per_origin=24, global_limit=360)
         self.community_limit = CommunityLimit()
+        self.http_community_limit = CommunityLimit()
         self.keys = {"/v1/report": ("POST", "Bearer " + write),
                      "/v1/quality": ("GET", "Bearer " + read),
                      COMMUNITY: ("GET", "Bearer " + read)}
@@ -163,54 +174,66 @@ class Store:
                     firstMs INTEGER NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
                     PRIMARY KEY(profile,region,carrier,id,time)) WITHOUT ROWID;
                 CREATE INDEX IF NOT EXISTS community_time ON community(time);
+                CREATE TABLE IF NOT EXISTS http_samples (
+                    id TEXT NOT NULL, time INTEGER NOT NULL, ok INTEGER NOT NULL,
+                    status INTEGER NOT NULL, responseMs INTEGER NOT NULL,
+                    PRIMARY KEY(id,time)) WITHOUT ROWID;
+                CREATE INDEX IF NOT EXISTS http_samples_time ON http_samples(time);
+                CREATE TABLE IF NOT EXISTS http_community (
+                    profile TEXT NOT NULL, region TEXT NOT NULL, carrier TEXT NOT NULL,
+                    id TEXT NOT NULL, time INTEGER NOT NULL, ok INTEGER NOT NULL,
+                    status INTEGER NOT NULL, responseMs INTEGER NOT NULL,
+                    PRIMARY KEY(profile,region,carrier,id,time)) WITHOUT ROWID;
+                CREATE INDEX IF NOT EXISTS http_community_time ON http_community(time);
             """)
 
-    def write(self, values, now):
+    def write(self, values, now, *, community=False, http=False):
+        # Never interpolate a request parameter into a table or column name.
+        table = ("http_" if http else "") + ("community" if community else "samples")
+        quota = MAX_COMMUNITY_ROWS if community else (MAX_HTTP_ROWS if http else None)
+        placeholders = ",".join("?" for _ in values[0])
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("DELETE FROM samples WHERE time < ?", (now - WINDOW,))
+            db.execute(f"DELETE FROM {table} WHERE time < ?", (now - WINDOW,))
             before = db.total_changes
-            db.executemany("INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?,?)", values)
-            return {"accepted": db.total_changes - before}
-
-    def summary(self, now):
-        with closing(sqlite3.connect(self.path)) as db:
-            db.row_factory = sqlite3.Row
-            rows = db.execute("""
-                WITH stats AS (
-                    SELECT id, MAX(time) AS time, COUNT(*) AS samples, SUM(ok) AS passes
-                    FROM samples WHERE time >= ? GROUP BY id
-                    ORDER BY time DESC, id LIMIT 2000
-                )
-                SELECT s.*, stats.passes, stats.samples FROM stats JOIN samples s USING(id,time)
-                ORDER BY s.time DESC, s.id
-            """, (now - WINDOW,))
-            return {"samples": [dict(r, ok=bool(r["ok"])) for r in rows]}
-
-    def post_community(self, values, now):
-        with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("DELETE FROM community WHERE time < ?", (now - WINDOW,))
-            before = db.total_changes
-            db.executemany("INSERT OR IGNORE INTO community VALUES(?,?,?,?,?,?,?,?,?)", values)
+            db.executemany(f"INSERT OR IGNORE INTO {table} VALUES({placeholders})", values)
             accepted = db.total_changes - before
-            if accepted and db.execute("SELECT COUNT(*) FROM community").fetchone()[0] > MAX_COMMUNITY_ROWS:
+            if quota is not None and accepted and db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] > quota:
                 db.rollback()
                 return None
             return {"accepted": accepted}
 
-    def community_summary(self, now):
+    def summary(self, now, http=False):
+        table = "http_samples" if http else "samples"
         with closing(sqlite3.connect(self.path)) as db, db:
             db.row_factory = sqlite3.Row
-            db.execute("DELETE FROM community WHERE time < ?", (now - WINDOW,))
-            rows = db.execute("""
+            if http:
+                db.execute("DELETE FROM http_samples WHERE time < ?", (now - WINDOW,))
+            rows = db.execute(f"""
+                WITH stats AS (
+                    SELECT id, MAX(time) AS time, COUNT(*) AS samples, SUM(ok) AS passes
+                    FROM {table} WHERE time >= ? GROUP BY id
+                    ORDER BY time DESC, id LIMIT 2000
+                )
+                SELECT s.*, stats.passes, stats.samples FROM stats JOIN {table} s USING(id,time)
+                ORDER BY s.time DESC, s.id
+            """, (now - WINDOW,))
+            return {"samples": [dict(r, ok=bool(r["ok"])) for r in rows]}
+
+    def community_summary(self, now, http=False):
+        table = "http_community" if http else "community"
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute(f"DELETE FROM {table} WHERE time < ?", (now - WINDOW,))
+            rows = db.execute(f"""
                 WITH stats AS (
                     SELECT profile, region, carrier, id, MAX(time) AS time,
                            COUNT(*) AS samples, SUM(ok) AS passes
-                    FROM community GROUP BY profile, region, carrier, id
+                    FROM {table} GROUP BY profile, region, carrier, id
                 )
                 SELECT profile, region, carrier, COUNT(*) AS addresses, SUM(c.ok) AS latestOk,
                        SUM(stats.samples) AS samples, SUM(stats.passes) AS passes,
                        MAX(stats.time) AS time
-                FROM stats JOIN community c USING(profile, region, carrier, id, time)
+                FROM stats JOIN {table} c USING(profile, region, carrier, id, time)
                 GROUP BY profile, region, carrier ORDER BY time DESC, profile, region, carrier
             """)
             return {"groups": [dict(r) for r in rows]}
@@ -239,7 +262,7 @@ class Store:
         method = env["REQUEST_METHOD"]
         public_post = url == COMMUNITY and method == "POST"
         if public_post:
-            if not self.community_limit.allow(env):
+            if not self.community_input.allow(env):
                 return reply(429, {"error": "community request limit"})
         else:
             allowed, expected = self.keys[url]
@@ -250,7 +273,11 @@ class Store:
         now = int(time.time() * 1000)
         try:
             if method == "GET":
-                return reply(200, self.community_summary(now) if url == COMMUNITY else self.summary(now))
+                query = parse_qs(env.get("QUERY_STRING", ""), keep_blank_values=True)
+                if "metric" in query and query["metric"] != ["http"]:
+                    return reply(400, {"error": "invalid metric"})
+                read = self.community_summary if url == COMMUNITY else self.summary
+                return reply(200, read(now, http="metric" in query))
             if env.get("CONTENT_TYPE", "").split(";")[0].strip().lower() != "application/json":
                 return reply(415, {})
             length = int(env.get("CONTENT_LENGTH") or 0)
@@ -259,13 +286,21 @@ class Store:
             raw = env["wsgi.input"].read(length)
             if len(raw) != length:
                 return reply(400, {})
+            body = json.loads(raw.decode("utf-8"))
+            if type(body) is not dict:
+                raise ValueError
+            http = "metric" in body
+            if http and body.pop("metric") != "http":
+                return reply(400, {"error": "invalid metric"})
             if public_post:
-                result = self.post_community(parse_community(raw.decode("utf-8"), now), now)
-                if result is None:
-                    return reply(429, {"error": "community capacity reached"})
-                return reply(200, result)
-            values = parse(raw.decode("utf-8"), now)
-            return reply(200, self.write(values, now))
+                limit = self.http_community_limit if http else self.community_limit
+                if not limit.allow(env):
+                    return reply(429, {"error": "community request limit"})
+            parse = parse_community if public_post else parse_samples
+            result = self.write(parse(body, now, http), now, community=public_post, http=http)
+            if result is None:
+                return reply(429, {"error": "capacity reached"})
+            return reply(200, result)
         except (ValueError, RecursionError):
             return reply(400, {"error": "invalid batch"})
         except sqlite3.Error:

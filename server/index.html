@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>试播报告 · 看看检测</title>
+<title>检测报告 · 看看检测</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;max-width:1040px;padding:36px 18px;background:#f3f7f5;color:#123d35;font:15px/1.6 system-ui,sans-serif}
@@ -14,8 +14,10 @@ h1{font-size:clamp(24px,4vw,32px)}
 h2{font-size:20px}
 header small{color:#087861;font-weight:700;letter-spacing:.16em}
 p{color:#4c6763;margin:5px 0 14px}
-input,button{font:inherit;border-radius:10px;padding:11px;border:1px solid #d1dedb}
+input,button,select{font:inherit;border-radius:10px;padding:11px;border:1px solid #d1dedb}
 input{flex:1;min-width:0}
+select{color:#123d35;background:white}
+:focus-visible{outline:3px solid #258671;outline-offset:3px}
 button{background:#087861;color:white;border:0;padding-inline:20px;cursor:pointer}
 button:disabled{opacity:.65}
 #state,section p{font-size:14px}
@@ -31,42 +33,46 @@ th{position:sticky;top:0;background:#e7f0ed;font-size:13px;color:#3d5b55}
 tbody tr:hover{background:#f4faf7}
 #home td:first-child{font-family:monospace}
 .good{color:#047957}.miss{color:#935200}[hidden]{display:none}
-@media(max-width:520px){body{padding:22px 12px}form{gap:8px}button{padding-inline:14px}td,th{padding:10px}}
+@media(max-width:520px){body{padding:22px 12px}form{gap:8px;flex-wrap:wrap}select{width:100%}button{padding-inline:14px}td,th{padding:10px}}
 </style>
 </head>
 <body>
-<header><h1>试播报告</h1><small>KANKAN</small></header>
-<p>最近 7 天的试播记录。通过率按已同步的试播次数计算，不代表观看人数。</p>
+<header><h1>检测报告</h1><small>KANKAN</small></header>
+<p id="description">最近 7 天，HTTP 200 和 206 记为可达。响应时间不包含解码，不能据此判断播放是否流畅。</p>
 <form id="query" autocomplete="off">
+  <select id="metric" aria-label="检测方式">
+    <option value="http" selected>HTTP 链接可达性</option>
+    <option value="playback">历史试播</option>
+  </select>
   <input id="key" type="password" placeholder="只读令牌" aria-label="只读令牌" required autocomplete="off">
   <button>查看报告</button>
 </form>
 <p role="status" id="state">令牌仅用于本次查询。时间按浏览器所在时区显示。</p>
 <main hidden>
   <section id="home" aria-labelledby="home-title">
-    <h2 id="home-title">家庭试播</h2>
+    <h2 id="home-title">家庭检测</h2>
     <p role="status"></p>
     <div class="data" hidden>
       <div class="metrics">
         <div>已测地址<strong></strong></div>
-        <div>最近可播<strong></strong></div>
-        <div>试播通过率<strong></strong></div>
+        <div><span data-playback="最近可播">最近可达</span><strong></strong></div>
+        <div><span data-playback="试播通过率">请求通过率</span><strong></strong></div>
       </div>
-      <div class="scroll" tabindex="0" role="region" aria-label="家庭试播明细">
+      <div class="scroll" tabindex="0" role="region" aria-label="家庭检测明细">
         <table aria-labelledby="home-title">
-          <thead><tr><th>地址摘要</th><th>最近结果</th><th>通过次数 / 试播次数</th><th>首帧含取样</th><th>分辨率</th><th>最近试播</th></tr></thead>
+          <thead><tr><th>地址摘要</th><th>最近结果</th><th data-playback="通过次数 / 试播次数">可达次数 / 请求次数</th><th data-playback="首帧含取样">HTTP 状态码</th><th data-playback="分辨率">响应时间</th><th data-playback="最近试播">最近请求</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
     </div>
   </section>
   <section id="community" aria-labelledby="community-title">
-    <h2 id="community-title">社区试播</h2>
+    <h2 id="community-title">社区检测</h2>
     <p role="status"></p>
     <div class="data" hidden>
-      <div class="scroll" tabindex="0" role="region" aria-label="社区试播汇总">
+      <div class="scroll" tabindex="0" role="region" aria-label="社区检测汇总">
         <table aria-labelledby="community-title">
-          <thead><tr><th>播放列表</th><th>地区</th><th>运营商</th><th>已测地址</th><th>最近可播</th><th>通过次数 / 试播次数</th><th>通过率</th><th>最近试播</th></tr></thead>
+          <thead><tr><th>播放列表</th><th>地区</th><th>运营商</th><th>已测地址</th><th data-playback="最近可播">最近可达</th><th data-playback="通过次数 / 试播次数">可达次数 / 请求次数</th><th>通过率</th><th data-playback="最近试播">最近请求</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>

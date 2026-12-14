@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
         space(panel,14); headline=label(panel,"",20,WHITE,true); headline.setMaxLines(2);
         space(panel,18);
         LinearLayout stats=box(panel,true);
-        total=metric(stats,"全部地址");tried=metric(stats,"已测地址");good=metric(stats,"最近可播");
+        total=metric(stats,"全部地址");tried=metric(stats,"已测地址");good=metric(stats,"最近可达");
         space(panel,12);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
@@ -158,9 +158,9 @@ public class MainActivity extends Activity {
         flex(action(reports,"检测报告",GREEN,WHITE,v->report()));
         reports.addView(new Space(this),dp(10),1);
         flex(action(reports,"导出优选列表",WHITE,GREEN,v->{
-            if(Node.report(this,entries).length()==0){toast("请先完成一次试播");return;}
+            if(Node.report(this,entries).length()==0){toast("请先完成一次检测");return;}
             new AlertDialog.Builder(this).setTitle("保存 M3U 播放列表")
-              .setMessage("同一频道内优先排列最近 7 天试播成功的地址，保留其他候选项。文件内含原始链接，请仅供家庭自用。")
+              .setMessage("同一频道内优先排列最近 7 天检测成功的地址，保留其他候选项。文件内含原始链接，请仅供家庭自用。")
               .setPositiveButton("选择位置",(d,w)->pick(5)).setNegativeButton("取消",null).show();
         }));
         LinearLayout cloud=card(left,WHITE);
@@ -179,7 +179,7 @@ public class MainActivity extends Activity {
                 .remove(ReportSync.TIME).apply();refresh();
         });
         space(tv?right:left,12);
-        label(tv?right:left,"每条最多取样 2 MiB，仅试播你有权访问的内容。统计反映本机试播结果。",12,MUTED,false);
+        label(tv?right:left,"只检查有权使用的链接。HTTP 200 / 206 表示可达，不保证能播放。",12,MUTED,false);
         setContentView(scroll);
         refresh();
         if(tv){
@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
                 +"    ·    "+(Node.charging(this)?"充电中":"未充电"));
         headline.setText(loading?"正在读取列表":Node.busy?Node.status:tv?Lists.location(this):home.isEmpty()?"先绑定家里的 Wi-Fi":
             !ready?"等待连接指定网络":Lists.location(this));
-        long end=prefs.getLong("ended",0);
+        long end=prefs.getLong("ended.http",0);
         if(lastCount<0 || lastDone!=Node.current || lastEnd!=end) {
             lastEnd=end; lastDone=Node.current;
             JSONArray rows=Node.report(this,entries);
@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
         boolean running=Node.busy&&!Node.syncing&&Node.planned>0;
         progress.setMax(Math.max(1,running?Node.planned:entries.size()));
         progress.setProgress(running?Node.current:lastCount);
-        last.setText(end==0?"同一地址只测一次，按频道轮换":date(end)+"   "+prefs.getString("last",""));
+        last.setText(end==0?"6 路并发 · 检查状态码和响应时间":date(end)+"   "+prefs.getString("last.http",""));
         boolean family=ReportSync.privateMode(this);
         long attempt=prefs.getLong(ReportSync.TIME,0);
         String channel=family?"家庭专用 · 仅河南地址":"社区投稿 · 免令牌";
@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
         auto.setText(enabled?"自动检测已开启  ·  点击关闭":"开启充电时自动检测");
         pickProfile.setText(("all".equals(selection)?"本省 + 全国":"cn".equals(selection)?"仅全国":"hn".equals(selection)?"仅河南":"仅本省")+"    ▾");
         localInfo.setText("本省 "+localCount+" 条    ·    全国 "+nationalCount+" 条    ·    选中 "+entries.size()+" 条");
-        String hint=localCount==0?"本省暂无列表，可导入 M3U；全国列表可独立试播。":
+        String hint=localCount==0?"本省暂无列表，可导入 M3U；全国列表可独立检测。":
             Lists.file(this,Lists.localId(this)).getBaseFile().exists()?"本省使用导入的列表":"本省使用河南订阅";
         if(prefs.getBoolean("stale.hn",false)||prefs.getBoolean("stale.cn",false))hint+=" · 刷新失败，沿用缓存";
         source.setText(hint);
@@ -259,10 +259,10 @@ public class MainActivity extends Activity {
         if(blocked())return;
         if(!Node.atHome(this)){if(tv)toast("请连接有线网络或 Wi-Fi");else chooseWifi();return;}
         if(Node.report(this,entries).length()==0){toast("请先完成检测");return;}
-        if(ReportSync.privateMode(this)||prefs.getBoolean("communityConsent",false)){upload();return;}
-        new AlertDialog.Builder(this).setTitle("上传社区试播结果？")
-            .setMessage("将向 node.935999.xyz（日本大阪）发送近 7 天的地址摘要、地区、运营商、列表类型、时间、试播结果、首帧耗时和分辨率。服务可见出口 IP。不含原始地址、频道名、Wi-Fi 名称及设备标识。以后点击一键上传即可发送，不自动投稿。")
-            .setPositiveButton("同意并上传",(d,w)->{prefs.edit().putBoolean("communityConsent",true).apply();upload();})
+        if(ReportSync.privateMode(this)||prefs.getBoolean("httpConsent",false)){upload();return;}
+        new AlertDialog.Builder(this).setTitle("上传社区检测结果？")
+            .setMessage("将向 node.935999.xyz（日本大阪）发送近 7 天的地址摘要、地区、运营商、列表类型、时间、HTTP 状态码和响应耗时。服务可见出口 IP。不含原始地址、频道名、Wi-Fi 名称及设备标识。以后点击一键上传即可发送，不自动投稿。")
+            .setPositiveButton("同意并上传",(d,w)->{prefs.edit().putBoolean("httpConsent",true).apply();upload();})
             .setNegativeButton("取消",null).show();
     }
     void upload() {
@@ -272,7 +272,7 @@ public class MainActivity extends Activity {
 
     void selected(String profile) {
         if(blocked())return;
-        prefs.edit().putString("profile",profile).remove("last").remove("ended").remove(ReportSync.TIME).apply();
+        prefs.edit().putString("profile",profile).remove("last.http").remove("ended.http").remove(ReportSync.TIME).apply();
         reload();refresh();
     }
     void selectProfile() {
@@ -338,7 +338,7 @@ public class MainActivity extends Activity {
         if(ssid.isEmpty()) {toast("无法读取 Wi-Fi 名称，请打开系统位置开关并确认已授权精确位置");return;}
         boolean reset=!ssid.equals(prefs.getString("home",""));
         new AlertDialog.Builder(this).setTitle("绑定 "+ssid+"？")
-            .setMessage("只在同名 Wi-Fi 下试播。绑定后通过大阪服务按出口 IP 识别省份及运营商，不上传定位坐标。"+(reset?"更换网络会清空旧网络检测记录、同步设置并关闭自动任务。":""))
+            .setMessage("只在同名 Wi-Fi 下检测。绑定后通过大阪服务按出口 IP 识别省份及运营商，不上传定位坐标。"+(reset?"更换网络会清空旧网络检测记录、同步设置并关闭自动任务。":""))
             .setPositiveButton("绑定",(d,w)->{
                 if(!ssid.equals(Node.ssid(this))||blocked())return;
                 if(reset) {
@@ -346,7 +346,7 @@ public class MainActivity extends Activity {
                     SharedPreferences.Editor ed=prefs.edit();
                     ReportSync.clear(ed);
                     for(String k:prefs.getAll().keySet()) if(k.startsWith("r.")||k.startsWith("offset.")||k.startsWith("continue."))ed.remove(k);
-                    ed.remove("ended").remove("offset").remove("region").remove("carrier").remove("located").remove("communityConsent").putString("profile","all").putString("home",ssid).apply();
+                    ed.remove("ended.http").remove("offset").remove("region").remove("carrier").remove("located").remove("httpConsent").putString("profile","all").putString("home",ssid).apply();
                 }
                 reload();refresh();detectRegion();
             }).setNegativeButton("取消",null).show();
@@ -372,8 +372,8 @@ public class MainActivity extends Activity {
         }
         if(entries.isEmpty()){toast("当前列表为空，请选择全国或导入本省 M3U");return;}
         int size=Node.plan(this,entries).size();
-        new AlertDialog.Builder(this).setTitle("静音试播 "+size+" 条地址？")
-            .setMessage("取样上限 "+(2*size)+" MiB，每条最长 15 秒。请保持应用在前台，只检测有权使用的内容。停止后保留已完成的结果。")
+        new AlertDialog.Builder(this).setTitle("检查 "+size+" 条地址？")
+            .setMessage("6 路并发，只检查 HTTP 响应，不播放视频。请保持应用在前台，只检测有权使用的内容。停止后保留已完成的结果。")
             .setPositiveButton("开始",(d,w)->{
                 if(!Node.start(this,true,false,()->{}))toast("请确认当前网络可用");
                 refresh();
@@ -393,7 +393,7 @@ public class MainActivity extends Activity {
                 }).setNegativeButton("取消",null).show();return;
         }
         new AlertDialog.Builder(this).setTitle("开启自动检测？")
-            .setMessage("仅检测你有权使用的列表。每天全测一次，按当前列表每轮最多取样 "+(2*entries.size())+" MiB。手动刷新过的订阅每日尝试更新。家庭模式下自动同步河南结果，社区投稿仅在手动点击时发送。")
+            .setMessage("仅检测你有权使用的列表。每天全测一次，每轮只检查 HTTP 响应，不播放视频。手动刷新过的订阅每日尝试更新。家庭模式下自动同步河南结果，社区投稿仅在手动点击时发送。")
             .setPositiveButton("开启",(d,w)->{if(!MonitorJob.schedule(this,true))toast("系统未接受任务");refresh();})
             .setNegativeButton("取消",null).show();
     }
@@ -462,7 +462,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout fields=box(null,false);
         pad(fields,22,8);
-        label(fields,"仅供河南移动家庭节点使用。普通用户直接点一键上传，无需令牌。家庭模式每轮结束自动将河南列表近 7 天各地址最新的摘要、时间、试播结果、首帧耗时和分辨率发至指定服务器。数据可能传往境外。服务器可见出口 IP，不上传播放链接、频道名或 Wi-Fi 名称。",13,MUTED,false);
+        label(fields,"仅供河南移动家庭节点使用。普通用户直接点一键上传，无需令牌。家庭模式每轮结束自动将河南列表近 7 天各地址最新的摘要、时间、HTTP 状态码和响应耗时发至指定服务器。数据可能传往境外。服务器可见出口 IP，不上传播放链接、频道名或 Wi-Fi 名称。",13,MUTED,false);
         EditText endpoint=new EditText(this);
         endpoint.setHint("https://你的域名");
         endpoint.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -524,10 +524,10 @@ public class MainActivity extends Activity {
         for(int i=0;i<labels.length;i++){
             JSONObject r=rows.get(i);
             labels[i]=r.optString("channel")+"  ·  "+r.optString("reason")+"\n"+
-                (r.optBoolean("ok")?r.optInt("width")+"×"+r.optInt("height")+"   "+r.optInt("firstMs")+" ms   ":"")+
+                r.optInt("responseMs")+" ms   "+
                 "通过 "+r.optInt("passes")+"/"+r.optInt("samples")+"   "+date(r.optLong("time"));
         }
-        new AlertDialog.Builder(this).setTitle("试播记录 · 耗时含取样")
+        new AlertDialog.Builder(this).setTitle("链接状态 · 响应耗时")
            .setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,labels),null)
            .setPositiveButton("导出 JSON",(d,w)->pick(4)).setNegativeButton("关闭",null).show();
     }

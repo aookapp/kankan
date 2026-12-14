@@ -198,6 +198,86 @@ class QualityTests(unittest.TestCase):
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM samples").fetchone()[0], 1)
             db.close()
 
+    def link(self, **changes):
+        return {"id": self.item["id"], "time": self.now, "status": 200,
+                "ok": True, "responseMs": 120, **changes}
+
+    def post_http(self, items):
+        return self.community({"metric": "http", "samples": items}, self.write, route="/v1/report")
+
+    def get_http(self, route="/v1/quality"):
+        return self.community(token=self.read, route=route, QUERY_STRING="metric=http")
+
+    def test_http_isolation_retries_and_aggregation(self):
+        good = self.link(status=206)
+        failed = self.link(status=0, ok=False, time=self.now-1, responseMs=60000)
+        self.assertEqual(self.request([self.item]), (200, {"accepted": 1}))
+        self.assertEqual(self.community(self.batch()), (200, {"accepted": 1}))
+        self.assertEqual(self.get_http(), (200, {"samples": []}))
+        self.assertEqual(self.get_http("/v1/community"), (200, {"groups": []}))
+        self.assertEqual(self.post_http([good, failed, good]), (200, {"accepted": 2}))
+        self.assertEqual(self.post_http([failed]), (200, {"accepted": 0}))
+        self.assertEqual(self.get_http("/v1/community"), (200, {"groups": []}))
+        public = self.batch(metric="http", samples=[failed, good])
+        self.assertEqual(self.community(public), (200, {"accepted": 2}))
+        self.assertEqual(self.community(public), (200, {"accepted": 0}))
+        self.assertEqual(self.community(dict(public, region="11")), (200, {"accepted": 2}))
+        self.service = Store(self.db, self.write, self.read)
+        self.assertEqual(self.get_http(), (200, {"samples": [dict(good, samples=2, passes=1)]}))
+        self.assertEqual(self.request(), (200, {"samples": [dict(self.item, samples=1, passes=1)]}))
+        self.assertEqual(self.get_http("/v1/community")[1]["groups"], [
+            dict(profile="hn", region=r, carrier="mobile", addresses=1, latestOk=1,
+                 samples=2, passes=1, time=self.now) for r in ("11", "41")])
+        self.assertEqual(len(self.community(token=self.read)[1]["groups"]), 1)
+
+    def test_http_schema_status_and_authentication(self):
+        for row in [self.item, self.link(status=206, ok=False), self.link(ok=False),
+                    self.link(status=201), self.link(status=302), self.link(status=0),
+                    self.link(status=99, ok=False), self.link(status=600, ok=False),
+                    self.link(status=False, ok=False), self.link(status=200.0), self.link(ok=1),
+                    self.link(responseMs=-1), self.link(responseMs=60001), self.link(responseMs=True),
+                    self.link(firstMs=220), self.link(url="private"), self.link(time=self.now-WINDOW-1000)]:
+            self.assertEqual(self.post_http([self.link(), row])[0], 400)
+        self.assertEqual(self.get_http()[1]["samples"], [])
+        self.assertEqual(self.request([self.link()])[0], 400)
+        self.assertEqual(self.community(self.batch(metric="http"))[0], 400)
+        self.assertEqual(self.community(self.batch(metric="bad", samples=[self.link()]))[0], 400)
+        self.assertEqual(self.community(self.batch(metric="http", samples=[self.link()], ssid="a"))[0], 400)
+        self.assertEqual(self.community({"metric": "http", "samples": [self.link()]},
+                                        self.read, route="/v1/report")[0], 401)
+        for path in ("/v1/quality", "/v1/community"):
+            self.assertEqual(self.community(token=self.write, route=path, QUERY_STRING="metric=http")[0], 401)
+            for query in ("metric=", "metric=other", "metric=http&metric=http"):
+                self.assertEqual(self.community(token=self.read, route=path, QUERY_STRING=query)[0], 400)
+        for status in (0, 100, 199, 200, 201, 204, 206, 302, 403, 404, 599):
+            row = self.link(status=status, ok=status in (200, 206), responseMs=0, id=f"{status:064x}")
+            self.assertEqual(self.post_http([row]), (200, {"accepted": 1}))
+
+    def test_http_quotas_and_retention_are_separate(self):
+        public = self.batch(metric="http", samples=[self.link()])
+        with patch("quality.MAX_HTTP_ROWS", 1), patch("quality.MAX_COMMUNITY_ROWS", 1):
+            self.assertEqual(self.post_http(public["samples"])[0], 200)
+            self.assertEqual(self.community(public)[0], 200)
+            extra = self.link(id="f"*64)
+            self.assertEqual(self.post_http([extra])[0], 429)
+            self.assertEqual(self.community(dict(public, samples=[extra]))[0], 429)
+            self.assertEqual(self.request([self.item])[0], 200)
+            self.assertEqual(self.community(self.batch())[0], 200)
+            self.assertEqual(len(self.get_http()[1]["samples"]), 1)
+            self.assertEqual(self.get_http("/v1/community")[1]["groups"][0]["samples"], 1)
+        future = self.now + WINDOW + 1
+        self.assertEqual(self.service.summary(future, http=True), {"samples": []})
+        self.assertEqual(self.service.community_summary(future, http=True), {"groups": []})
+        self.assertEqual(len(self.request()[1]["samples"]), 1)
+        self.assertEqual(len(self.community(token=self.read)[1]["groups"]), 1)
+        self.assertEqual(self.post_http([self.link()]*2001)[0], 400)
+        with patch("quality.time.monotonic", return_value=600):
+            for _ in range(8):
+                self.assertEqual(self.community(public, ip="203.0.113.97")[0], 200)
+            self.assertEqual(self.community(public, ip="203.0.113.97")[0], 429)
+            self.assertEqual(self.community(self.batch(), ip="203.0.113.97")[0], 200)
+            self.assertEqual(self.post_http(public["samples"])[0], 200)
+
     def test_https_roundtrip(self):
         # Disposable loopback certificate and synthetic data. No external service required.
         with tempfile.TemporaryDirectory(dir=os.environ.get("KANKAN_TEST_KEYS")) as td:
@@ -235,6 +315,25 @@ class QualityTests(unittest.TestCase):
                     with client.open(base + "/v1/region", timeout=5) as res:
                         self.assertEqual(json.load(res), {"region": "00", "carrier": "unknown"})
                         self.assertEqual(res.getheader("Cache-Control"), "no-store")
+                    for path, report in [
+                            ("/v1/report", {"metric": "http", "samples": [self.link()]}),
+                            ("/v1/community", self.batch(metric="http", samples=[self.link()]))]:
+                        headers = {"Content-Type": "application/json"}
+                        if path == "/v1/report":
+                            headers["Authorization"] = "Bearer " + self.write
+                        req = urllib.request.Request(base + path, data=json.dumps(report).encode(),
+                                                     headers=headers)
+                        with client.open(req, timeout=5) as res:
+                            self.assertEqual(json.load(res), {"accepted": 1})
+                        route = "/v1/quality" if path == "/v1/report" else path
+                        req = urllib.request.Request(base + route + "?metric=http",
+                                                     headers={"Authorization": "Bearer " + self.read})
+                        with client.open(req, timeout=5) as res:
+                            data = json.load(res)
+                            if path == "/v1/report":
+                                self.assertEqual(data["samples"], [dict(self.link(), passes=1, samples=1)])
+                            else:
+                                self.assertEqual(data["groups"][0]["latestOk"], 1)
                     script = """
                       const { loadHomeQuality, homeCandidates } = require('./scripts/home-quality');
                       (async () => {
