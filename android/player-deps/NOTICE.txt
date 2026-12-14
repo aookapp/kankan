@@ -1,4 +1,4 @@
-Kankan Node — third-party software
+Kankan Live — third-party software
 
 The Android client incorporates the following unmodified library components
 under the Apache License, Version 2.0. See LICENSE-2.0.txt in this directory.
@@ -31,3 +31,11 @@ adapt buffer settings, decoder fallback, error messages and channel key handling
 from Media3VideoPlayer.kt, VideoPlayerState.kt and PanelChannelNoSelectScreen.kt.
 Changes include Java conversion, capped memory, Android Handler scheduling and
 Media3 error mapping. This is not an official release of VsTV or myTV.
+
+Additional code in version 1.5
+The VsTV classic channel panel and its Compose components are adapted from the
+MIT-licensed VsTV v2.2.3 source. See LICENSE-VSTV.txt for the copyright notices
+and permission terms. Local changes connect the panel to Kankan channels,
+the programme guide and favorites.
+AndroidX Compose and AndroidX TV — Android Open Source Project, Apache-2.0
+ZXing Core 3.5.3 — ZXing authors, Apache-2.0, https://github.com/zxing/zxing

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dayucg.kankan" android:versionCode="6" android:versionName="1.4.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dayucg.kankan" android:versionCode="7" android:versionName="1.5.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -18,7 +18,7 @@
         android:banner="@drawable/tv_banner"
         android:allowBackup="false" android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="false"/>
-        <activity android:name=".LiveActivity" android:exported="true" android:theme="@style/LiveTheme"
+        <activity android:name=".LiveActivity" android:launchMode="singleTop" android:exported="true" android:theme="@style/LiveTheme"
             android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

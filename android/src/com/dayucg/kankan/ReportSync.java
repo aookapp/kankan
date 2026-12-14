@@ -171,11 +171,11 @@ final class ReportSync {
 
     private static void requireNetwork(Context c, Network n, AtomicBoolean cancel) throws UploadError {
         if (cancel.get()) throw new UploadError("已取消上传");
-        if (n == null || !n.equals(Node.wifi(c)) || !Node.atHome(c))
+        if (n == null || !n.equals(Node.wifi(c)) || (!Node.atHome(c) && !(Node.prefs(c).getBoolean("communityAuto",false) && !privateMode(c) && Node.prefs(c).getString("home","").isEmpty())))
             throw new UploadError("上传暂停 · 请连接检测网络");
     }
 
-    private static int send(Context c, SharedPreferences p, Network n, AtomicBoolean cancel,
+    static int send(Context c, SharedPreferences p, Network n, AtomicBoolean cancel,
                             JSONObject body, int count) throws Exception {
         requireNetwork(c, n, cancel);
         boolean community = body.has("profile");

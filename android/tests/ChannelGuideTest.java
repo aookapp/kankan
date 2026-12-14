@@ -1,6 +1,7 @@
 package com.dayucg.kankan;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.ArrayList;
@@ -55,6 +56,8 @@ public class ChannelGuideTest {
         List<ChannelGuide.Channel> saved = ChannelGuide.filter(context, ChannelGuide.load(context), "", "", true);
         assertEquals(1, saved.size());
         assertEquals(sports.id, saved.get(0).id);
+        assertEquals(1,saved.get(0).sources.size());
+        assertEquals("https://example.org/replacement",saved.get(0).sources.get(0).url);
         assertFalse(Node.prefs(context).getAll().containsKey(sports.id));
         ChannelGuide.toggleFavorite(context, sports.id);
         assertFalse(ChannelGuide.favorite(context, sports.id));
@@ -96,5 +99,80 @@ public class ChannelGuideTest {
                 "future", "corrupt", "offline", "timeout"), order());
         Node.prefs(context).edit().putString("carrier", "telecom").commit();
         assertEquals(keys, order());
+    }
+
+    @Test public void actualOutputWinsAndChangingNetworksKeepsIndependentHistory() throws Exception {
+        save(line("新闻", "本地", "http") + line("新闻", "本地", "slow")
+                + line("新闻", "本地", "fast") + line("新闻", "本地", "unknown"));
+        List<Catalog.Entry> entries = Node.load(context);
+        sample(entries.get(0), System.currentTimeMillis(), 200, 15, 20, 20);
+        ChannelGuide.Channel channel = ChannelGuide.load(context).get(0);
+        ChannelGuide.played(context, entries.get(1), 2100);
+        ChannelGuide.played(context, entries.get(2), 350);
+        ChannelGuide.played(context, entries.get(3), -1);
+        assertEquals(Arrays.asList("fast", "slow", "http", "unknown"), order());
+        // An in-flight failover retains the original snapshot until the next tune.
+        assertSame(channel, ChannelGuide.ranked(context, channel));
+        assertEquals(entries.get(2).id, channel.sources.get(0).id);
+        ChannelGuide.failed(context, entries.get(2));
+        assertEquals(entries.get(2).id, channel.sources.get(0).id);
+        assertEquals(Arrays.asList("slow", "http", "unknown", "fast"), order());
+        assertEquals(entries.get(1).id, ChannelGuide.ranked(context, channel).sources.get(0).id);
+        assertEquals(1, Node.report(context, entries).length());
+        Node.prefs(context).edit().putString("carrier", "unicom").commit();
+        assertEquals(Arrays.asList("http", "slow", "fast", "unknown"), order());
+        Node.prefs(context).edit().putString("carrier", "mobile").commit();
+        assertEquals(Arrays.asList("slow", "http", "unknown", "fast"), order());
+        ChannelGuide.played(context, entries.get(2), 300);
+        assertEquals("fast", order().get(0));
+    }
+
+    @Test public void staleFeedbackExpiresAndCooldownNeverRemovesTheOnlySource() throws Exception {
+        save(line("新闻", "地方", "one") + line("新闻", "地方", "two"));
+        List<Catalog.Entry> entries = Node.load(context);
+        SharedPreferences feedback = context.getSharedPreferences("channel_feedback", Context.MODE_PRIVATE);
+        ChannelGuide.failed(context, entries.get(0));
+        assertEquals(Arrays.asList("two", "one"), order());
+        String key = feedback.getAll().keySet().iterator().next();
+        long now = System.currentTimeMillis();
+        feedback.edit().putLong(key, (now - 601000L) << 16).commit();
+        assertEquals(Arrays.asList("one", "two"), order());
+        ChannelGuide.played(context, entries.get(1), 200);
+        assertEquals("two", order().get(0));
+        for (String k : feedback.getAll().keySet()) {
+            assertFalse(k.contains("example.org"));
+            feedback.edit().putLong(k, ((now - 8L * 86400000) << 16) | 201).commit();
+        }
+        assertEquals(Arrays.asList("one", "two"), order());
+        save(line("新闻", "地方", "one"));
+        ChannelGuide.failed(context, entries.get(0));
+        assertEquals(Arrays.asList("one"), order());
+    }
+
+    @Test public void onlyBoundedLocalDigestsRemain() throws Exception {
+        save(line("新闻", "新闻", "stream"));
+        SharedPreferences feedback = context.getSharedPreferences("channel_feedback", Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = feedback.edit();
+        long base = System.currentTimeMillis() - 1000;
+        for (int i = 0; i < 512; i++) editor.putLong("entry-" + i, ((base + i) << 16) | 1);
+        editor.commit();
+        ChannelGuide.played(context, Node.load(context).get(0), 500);
+        assertEquals(512, feedback.getAll().size());
+        assertFalse(feedback.contains("entry-0"));
+        assertEquals(0, Node.report(context, Node.load(context)).length());
+    }
+
+    @Test public void startupAndStallsHaveSeparateDeadlinesAndFocusLossSuspendsTiming() {
+        LiveEngine.Deadline startup = new LiveEngine.Deadline(0);
+        assertNull(startup.tick(4000, false, false, 0));
+        assertNull(startup.tick(7500, false, false, 0));
+        assertEquals("开播超时", startup.tick(8000, false, false, 0));
+        LiveEngine.Deadline live = new LiveEngine.Deadline(0);
+        assertNull(live.tick(1000, false, true, 100));
+        assertNull(live.tick(6000, false, true, 5100));
+        assertNull(live.tick(6500, true, false, 5100));
+        assertNull(live.tick(26000, false, false, 5100));
+        assertNull(live.tick(31000, false, true, 5100));
+        assertEquals("持续缓冲超时", live.tick(31500, false, true, 5100));
     }
 }

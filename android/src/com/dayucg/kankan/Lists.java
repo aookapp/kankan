@@ -122,10 +122,20 @@ final class Lists {
     }
 
     private static synchronized void put(Context c,String id,byte[] bytes) throws IOException {
-        AtomicFile f=file(c,id);
-        FileOutputStream out=f.startWrite();
-        try { out.write(bytes); f.finishWrite(out); }
-        catch(IOException e){ f.failWrite(out); throw e; }
+        // Commit a fully synced replacement. Android AtomicFile.finishWrite can
+        // return without throwing when the target cannot be replaced.
+        File target=file(c,id).getBaseFile();
+        File next=File.createTempFile("playlist-", ".tmp", target.getParentFile());
+        try {
+            try(FileOutputStream out=new FileOutputStream(next)){
+                out.write(bytes);
+                out.getFD().sync();
+            }
+            java.nio.file.Files.move(next.toPath(),target.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            if(next.exists()) next.delete();
+        }
     }
 
     static synchronized void save(Context c,String id,byte[] bytes,boolean automatic) throws IOException {

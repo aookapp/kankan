@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
         loadedAt=prefs.getLong("updated",0);
     }
     ProgressBar progress;
-    boolean loading;
+    boolean loading, systemPage;
     long loadedAt;
     SharedPreferences prefs;
     int dp(int v) { return Math.round(v*getResources().getDisplayMetrics().density); }
@@ -176,6 +176,7 @@ public class MainActivity extends Activity {
         space(cloud,8);
         communityMode=action(cloud,"",BG,GREEN,v->{
             if(blocked())return;
+            AutoReports.clear(this);
             prefs.edit().putBoolean("communityOnly",!prefs.getBoolean("communityOnly",false))
                 .remove(ReportSync.TIME).apply();refresh();
         });
@@ -195,11 +196,14 @@ public class MainActivity extends Activity {
               .setPositiveButton("停止",(d,w)->Node.cancel()).setNegativeButton("继续检测",null).show();
         } else super.onBackPressed();
     }
-    @Override protected void onResume() { super.onResume();timer.removeCallbacks(pulse);pulse.run(); }
+    @Override protected void onResume() { super.onResume();systemPage=false;timer.removeCallbacks(pulse);pulse.run(); }
     @Override protected void onPause() { timer.removeCallbacks(pulse);super.onPause(); }
     @Override protected void onStop() {
         if(Node.busy && Node.manual && !isChangingConfigurations()) Node.cancel();
         super.onStop();
+        // Keep the system document picker/permission flow, but never restore a
+        // diagnostics page over the player after leaving the app.
+        if(!isChangingConfigurations()&&!systemPage&&!isFinishing())finish();
     }
     private boolean blocked() {
         if(Node.busy || loading) { toast("请先等待当前任务结束");return true; }
@@ -233,7 +237,7 @@ public class MainActivity extends Activity {
         last.setText(end==0?"6 路并发 · 检查状态码和响应时间":date(end)+"   "+prefs.getString("last.http",""));
         boolean family=ReportSync.privateMode(this);
         long attempt=prefs.getLong(ReportSync.TIME,0);
-        String channel=family?"家庭专用 · 仅河南地址":"社区投稿 · 免令牌";
+        String channel=family?"家庭专用 · 仅河南地址":prefs.getBoolean("communityAuto",false)?"社区投稿 · 自动":"社区投稿 · 手动";
         syncStatus.setText(channel+"\n"+(Node.syncing?"正在同步…":attempt>0?date(attempt)+"  "+prefs.getString(ReportSync.STATUS,""):"点击上传后发送最近 7 天的最新结果"));
         communityMode.setVisibility(prefs.contains(ReportSync.HOST) && Node.region(this).equals("41") && Node.carrier(this).equals("mobile") && ("hn".equals(selection)||"all".equals(selection)) ? View.VISIBLE : View.GONE);
         communityMode.setText(prefs.getBoolean("communityOnly",false)?"恢复家庭模式":"切换到社区投稿");
@@ -324,6 +328,7 @@ public class MainActivity extends Activity {
 
     boolean granted(String permission) { return checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED; }
     void settings() {
+        systemPage=true;
         startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
     }
     void chooseWifi() {
@@ -332,7 +337,7 @@ public class MainActivity extends Activity {
         if(!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
             new AlertDialog.Builder(this).setTitle("识别家庭 Wi-Fi")
                 .setMessage("Android 需要精确位置权限和系统位置开关才能读取 Wi-Fi 名称。本应用不获取定位坐标，也不会上传网络名称。")
-                .setPositiveButton("继续",(d,w)->requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION},1))
+                .setPositiveButton("继续",(d,w)->askPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION},1))
                 .setNegativeButton("取消",null).show();return;
         }
         String ssid=Node.ssid(this);
@@ -346,11 +351,16 @@ public class MainActivity extends Activity {
                     MonitorJob.schedule(this,false);
                     SharedPreferences.Editor ed=prefs.edit();
                     ReportSync.clear(ed);
+                    AutoReports.clear(this);
+                    ed.remove("communityAuto");
                     for(String k:prefs.getAll().keySet()) if(k.startsWith("r.")||k.startsWith("offset.")||k.startsWith("continue."))ed.remove(k);
                     ed.remove("ended.http").remove("offset").remove("region").remove("carrier").remove("located").remove("httpConsent").putString("profile","all").putString("home",ssid).apply();
                 }
                 reload();refresh();detectRegion();
             }).setNegativeButton("取消",null).show();
+    }
+    void askPermissions(String[] permissions,int code) {
+        systemPage=true;requestPermissions(permissions,code);
     }
     public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(request,permissions,results);
@@ -389,12 +399,12 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("后台识别家庭网络")
                 .setMessage("自动检测需要在后台读取 Wi-Fi 名称。请在位置权限中选择“始终允许”，返回后再次开启。无需后台运行时可仅手动检测。")
                 .setPositiveButton("设置",(d,w)->{
-                    if(Build.VERSION.SDK_INT==29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
+                    if(Build.VERSION.SDK_INT==29)askPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
                     else settings();
                 }).setNegativeButton("取消",null).show();return;
         }
         new AlertDialog.Builder(this).setTitle("开启自动检测？")
-            .setMessage("仅检测你有权使用的列表。每天全测一次，每轮只检查 HTTP 响应，不播放视频。手动刷新过的订阅每日尝试更新。家庭模式下自动同步河南结果，社区投稿仅在手动点击时发送。")
+            .setMessage("仅检测你有权使用的列表。每天全测一次，每轮只检查 HTTP 响应，不播放视频。手动刷新过的订阅每日尝试更新。授权自动回传后整轮结束时发送，否则仅在手动点击时发送。")
             .setPositiveButton("开启",(d,w)->{if(!MonitorJob.schedule(this,true))toast("系统未接受任务");refresh();})
             .setNegativeButton("取消",null).show();
     }
@@ -403,7 +413,7 @@ public class MainActivity extends Activity {
         Intent i=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(request==5?"audio/x-mpegurl":export?"application/json":"*/*");
         if(export)i.putExtra(Intent.EXTRA_TITLE,request==5?"kankan-home.m3u":"kankan-report.json");
-        try {startActivityForResult(i,request);}catch(ActivityNotFoundException e){toast("未找到系统文件管理器");}
+        try {systemPage=true;startActivityForResult(i,request);}catch(ActivityNotFoundException e){systemPage=false;toast("未找到系统文件管理器");}
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
@@ -486,6 +496,7 @@ public class MainActivity extends Activity {
             synchronized(Node.class){
                 if(blocked())return;
                 SharedPreferences.Editor edit=prefs.edit();
+                AutoReports.clear(this);
                 ReportSync.clear(edit);
                 edit.apply();
             }
@@ -508,6 +519,7 @@ public class MainActivity extends Activity {
             new Thread(()->{
                 try {
                     ReportSync.configure(this,address,token);
+                    AutoReports.clear(this);
                     prefs.edit().remove("communityOnly").apply();
                     runOnUiThread(()->toast("已开启。可立即同步，或等待下一轮检测完成"));
                 } catch (Exception e) {

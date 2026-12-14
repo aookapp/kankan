@@ -1,4 +1,4 @@
-# 直播组件选型与开源声明
+# 直播组件选型与开源声明 · 1.5
 
 本版采用 VsTV 的历史开源实现作为部分播放策略的基础，解码和媒体加载使用 AndroidX Media3。原有检测与家庭服务继续独立运行。项目与 VsTV、myTV 均无官方隶属关系。
 
@@ -13,6 +13,9 @@
 | [AndroidX Media3 1.9.4](https://github.com/androidx/media/tree/1.9.4) | [Apache-2.0](player-deps/LICENSE-2.0.txt) | ExoPlayer、HLS、Progressive，用户主动选台后才创建引擎 |
 
 ## VsTV 移植记录
+
+1.5 将 v2.2.3 的 ClassicPanelScreen、分组列表、频道列表、节目单、自动收起、主题与必要的数据实体直接作为 Kotlin 源码引入 android/vstv/src。保留 MIT 版权与原许可（android/player-deps/LICENSE-VSTV.txt）。VsPanel 负责桥接 Kankan 的频道、收藏和节目单。没有引入上游的私有组件、安装器、系统自启、常驻配置服务、界面预览或回看入口。手机扫码在用户发起时启用单独的限时会话，二维码使用 ZXing 3.5.3。
+
 
 - [Media3VideoPlayer.kt](https://github.com/vesaaa/vstv/blob/v2.2.3/app/src/main/java/com/vesaa/mytv/ui/screens/leanback/video/player/Media3VideoPlayer.kt) → VsTvPlayback.java。沿用直播起播缓冲及解码器回退机制，为小内存电视调整缓存上限。不内置 FFmpeg、AV3A、UDP 组播或其他原生扩展。
 - [VideoPlayerState.kt](https://github.com/vesaaa/vstv/blob/v2.2.3/app/src/main/java/com/vesaa/mytv/ui/screens/leanback/video/VideoPlayerState.kt) → VsTvPlayback.error。针对标准 Media3 错误码调整中文提示。

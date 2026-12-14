@@ -5,6 +5,7 @@ import android.net.Network;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.SurfaceView;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -16,6 +17,7 @@ import androidx.media3.datasource.BaseDataSource;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
@@ -45,7 +47,9 @@ public final class LiveEngine implements LiveSession {
     }
 
     public static final String NETWORK_CHANGED = "网络已切换或断开";
-    private static final long START_TIMEOUT_MS = 15000;
+    public static final String AUDIO_INTERRUPTED = "音频播放已中断";
+    private static final long START_TIMEOUT_MS = 8000;
+    private static final long STALL_TIMEOUT_MS = 6000;
     private final Context context;
     private final SurfaceView surface;
     private final Listener listener;
@@ -72,7 +76,6 @@ public final class LiveEngine implements LiveSession {
     @Override public void pause() {
         if (active == null || active.paused) return;
         active.paused = true;
-        main.removeCallbacks(active.timeout);
         active.disposePlayer();
     }
 
@@ -87,15 +90,47 @@ public final class LiveEngine implements LiveSession {
         if (old != null) old.disposePlayer();
     }
 
+    // One startup budget across manifest detection, retries and buffering transitions.
+    // After real output, only progress of the media clock renews the stall budget.
+    static final class Deadline {
+        private long previous, remaining, position;
+        private boolean output, suspended;
+
+        Deadline(long now) {
+            previous = now;
+            remaining = START_TIMEOUT_MS;
+        }
+
+        String tick(long now, boolean suppressed, boolean playing, long mediaPosition) {
+            if (!suspended) remaining -= Math.max(0, now - previous);
+            previous = now;
+            suspended = suppressed;
+            if (suppressed) return null;
+            if (playing && (!output || mediaPosition != position)) {
+                output = true;
+                position = mediaPosition;
+                remaining = STALL_TIMEOUT_MS;
+            }
+            if (remaining > 0) return null;
+            return output ? "持续缓冲超时" : "开播超时";
+        }
+    }
+
     private final class Session {
         final Network network;
         final String url;
-        final Runnable timeout = () -> fail("开播超时");
+        Deadline deadline;
+        boolean videoFrame, audioStarted, announced;
         final Runnable monitor = new Runnable() {
             @Override public void run() {
                 if (active != Session.this || paused) return;
-                if (!connected()) fail(NETWORK_CHANGED);
-                else main.postDelayed(this, 750);
+                if (!connected()) {
+                    fail(NETWORK_CHANGED);
+                    return;
+                }
+                ExoPlayer current = player;
+                if (current != null) checkProgress(current);
+                if (active == Session.this && !paused) main.postDelayed(this, 500);
             }
         };
         boolean paused;
@@ -115,9 +150,26 @@ public final class LiveEngine implements LiveSession {
 
         void start() {
             paused = false;
-            main.postDelayed(timeout, START_TIMEOUT_MS);
+            deadline = new Deadline(SystemClock.elapsedRealtime());
             main.post(monitor);
             prepare();
+        }
+
+        void checkProgress(ExoPlayer owner) {
+            if (owner != player || paused) return;
+            boolean suppressed = owner.getPlaybackSuppressionReason() != Player.PLAYBACK_SUPPRESSION_REASON_NONE;
+            boolean audioOnly = audioStarted && !owner.getCurrentTracks().containsType(C.TRACK_TYPE_VIDEO)
+                    && owner.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_AUDIO);
+            boolean playing = !suppressed && owner.isPlaying() && (videoFrame || audioOnly);
+            String failure = deadline.tick(SystemClock.elapsedRealtime(), suppressed, playing,
+                    owner.getCurrentPosition());
+            if (failure != null) {
+                fail(failure);
+            } else if (playing && !announced) {
+                if (!connected()) { fail(NETWORK_CHANGED); return; }
+                announced = true;
+                listener.onPlaying();
+            }
         }
 
         void prepare() {
@@ -132,21 +184,40 @@ public final class LiveEngine implements LiveSession {
                         .setHandleAudioBecomingNoisy(true)
                         .build();
                 player = owner;
+                videoFrame = audioStarted = announced = false;
                 owner.setVideoSurfaceView(surface);
+                owner.addAnalyticsListener(new AnalyticsListener() {
+                    @Override public void onAudioPositionAdvancing(EventTime event, long startTimeMs) {
+                        if (player != owner) return;
+                        audioStarted = true;
+                        checkProgress(owner);
+                    }
+                });
                 owner.addListener(new Player.Listener() {
                     @Override public void onPlaybackStateChanged(int state) {
                         if (player != owner) return;
                         if (state == Player.STATE_BUFFERING) {
-                            main.removeCallbacks(timeout);
-                            main.postDelayed(timeout, START_TIMEOUT_MS);
+                            announced = false;
                             listener.onBuffering();
                         }
                         if (state == Player.STATE_ENDED) fail("播放已结束");
                     }
+                    @Override public void onRenderedFirstFrame() {
+                        if (player != owner) return;
+                        videoFrame = true;
+                        checkProgress(owner);
+                    }
                     @Override public void onIsPlayingChanged(boolean playing) {
-                        if (player != owner || !playing) return;
-                        main.removeCallbacks(timeout);
-                        listener.onPlaying();
+                        checkProgress(owner);
+                    }
+                    @Override public void onPlaybackSuppressionReasonChanged(int reason) {
+                        checkProgress(owner);
+                    }
+                    @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+                        if (player != owner || ready || paused) return;
+                        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS ||
+                                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)
+                            fail(AUDIO_INTERRUPTED);
                     }
                     @Override public void onVideoSizeChanged(VideoSize size) {
                         if (player == owner && size.width > 0 && size.height > 0)
@@ -161,8 +232,8 @@ public final class LiveEngine implements LiveSession {
                 MediaSource source = hls ? new HlsMediaSource.Factory(data).createMediaSource(item)
                         : new ProgressiveMediaSource.Factory(data).createMediaSource(item);
                 owner.setMediaSource(source);
-                owner.prepare();
-                owner.play();
+                if (player == owner) owner.prepare();
+                if (player == owner) owner.play();
             } catch (RuntimeException e) {
                 fail("无法启动播放器");
             }
@@ -248,8 +319,8 @@ public final class LiveEngine implements LiveSession {
                     check();
                     c.setInstanceFollowRedirects(false);
                     c.setUseCaches(false);
-                    c.setConnectTimeout(4000);
-                    c.setReadTimeout(6000);
+                    c.setConnectTimeout(3500);
+                    c.setReadTimeout(5000);
                     c.setRequestProperty("Accept-Encoding", "identity");
                     if (spec.position != 0 || spec.length != C.LENGTH_UNSET) {
                         String end = spec.length == C.LENGTH_UNSET ? ""

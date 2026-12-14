@@ -33,9 +33,9 @@ $env:TMP = $test
 $env:TEMP = $test
 $env:MAVEN_OPTS = "-Dmaven.repo.local=$cache/m2 -Duser.home=$cache/home"
 $apk = if ($ApkPath) { Get-Item -LiteralPath $ApkPath } else {
-    Get-ChildItem "$ArtifactsRoot/builds/android/*/KankanNode-*.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    Get-ChildItem "$ArtifactsRoot/builds/android/*/aligned.apk" | Where-Object { Test-Path (Join-Path $_.DirectoryName 'player-jars') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
-if (!$apk) { throw 'Build the application first.' }
+if (!$apk) { throw 'Run android/build.ps1 -JavaTestsOnly first.' }
 $build = $apk.Directory.FullName
 if (!(Test-Path -LiteralPath "$build/player-jars")) { throw 'Use a current APK from builds/android with its compiled classes and player-jars.' }
 $options = @('-B', '-ntp', '-f', "$PSScriptRoot/tests/pom.xml")

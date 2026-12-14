@@ -22,6 +22,7 @@ public class LiveActivityTest {
         List<String> plays=new ArrayList<>();
         int releases;
         LiveEngine.Listener events;
+        @Override boolean autoOpen(){return false;}
         @Override boolean networkAvailable(){return true;}
         @Override LiveSession createEngine(LiveEngine.Listener e){
             events=e;
@@ -33,6 +34,55 @@ public class LiveActivityTest {
             };
         }
     }
+    public static class AutoHarness extends Harness {
+        @Override boolean autoOpen(){return true;}
+    }
+
+    @Test public void coldLaunchReturnsToLastStationInFullscreen() throws Exception {
+        inputs();
+        ActivityController<AutoHarness> controller=Robolectric.buildActivity(AutoHarness.class).setup();
+        AutoHarness a=controller.get();
+        assertTrue(a.fullscreen);assertEquals("One",a.channel.name);
+        assertTrue(a.rendering);assertEquals(1,a.plays.size());
+        a.quickMenu();
+        android.app.Dialog sheet=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(sheet.isShowing());
+        a.step(1);assertEquals("Two",a.channel.name);
+        controller.pause().stop();
+        assertNull(a.session);assertFalse(Node.watching);
+        assertFalse(sheet.isShowing());
+        controller.restart().start().resume().visible();
+        assertTrue(a.fullscreen);assertEquals("Two",a.channel.name);
+        assertEquals(3,a.plays.size());
+        a.onNewIntent(new Intent(Intent.ACTION_MAIN));
+        assertEquals(3,a.plays.size());
+        a.events.onFailure(LiveEngine.NETWORK_CHANGED);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertNull(a.session);
+        shadowOf(Looper.getMainLooper()).idleFor(3100,java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(4,a.plays.size());
+        assertTrue(a.rendering);
+        controller.pause().stop().destroy();
+        ActivityController<AutoHarness> second=Robolectric.buildActivity(AutoHarness.class).setup();
+        assertEquals("Two",second.get().channel.name);
+        assertTrue(second.get().fullscreen);
+        second.pause().stop().destroy();
+    }
+
+    @Test public void preferredModeAndScanYield() throws Exception {
+        inputs();
+        Context ctx=RuntimeEnvironment.getApplication();
+        ChannelGuide.toggleFavorite(ctx,ChannelGuide.load(ctx).get(1).id);
+        Node.prefs(ctx).edit().putBoolean("simple",true).commit();
+        Node.busy=true;
+        ActivityController<AutoHarness> controller=Robolectric.buildActivity(AutoHarness.class).setup();
+        AutoHarness a=controller.get();
+        assertTrue(Node.watching);assertTrue(a.rendering);assertEquals("Two",a.channel.name);
+        assertEquals(1,a.shown.size());assertTrue(a.fullscreen);
+        assertFalse(Node.prefs(ctx).getBoolean("communityAuto",false));
+        controller.pause().stop().destroy();
+    }
+
     @Before public void reset(){Node.watching=false; Node.busy=false;}
     @After public void finish(){Node.watching=false;}
     static void inputs() throws Exception {
@@ -42,11 +92,12 @@ public class LiveActivityTest {
             "#EXTINF:-1 group-title=\"Sport\",Two\nhttps://example.org/sport\n";
         Node.save(context,m.getBytes(StandardCharsets.UTF_8),true);
     }
-    @Test public void opensWithoutLocationOrAutoplayAndReturnsFromDetector(){
+    @Test public void offlineLaunchNeedsNoLocationAndOffersDetector(){
         ActivityController<LiveActivity> controller=Robolectric.buildActivity(LiveActivity.class).setup();
         LiveActivity a=controller.get();
         assertFalse(a.all.isEmpty());
         assertNull(a.session);
+        assertTrue(a.fullscreen);
         assertFalse(Node.watching);
         assertFalse(Node.busy);
         a.openDetector();
