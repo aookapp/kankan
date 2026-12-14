@@ -1,8 +1,10 @@
 package app.kankantv.player;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -42,7 +44,21 @@ public class LiveActivity extends Activity {
         }
     };
     boolean favOnly, tv, wide, fullscreen, paused, rendering, failed, foreground;
-    String message="选择频道开始观看";
+    String message="正在打开直播";
+    private QuietChecks quiet;
+    private TvPairing pairing;
+    private Dialog chooser;
+    boolean simple, longConfirm;
+    private boolean automatic;
+    private int fallback;
+    final Runnable reconnect=()->{
+        if(foreground && failed && channel!=null){
+            if(networkAvailable()){attempts=0;channel=ChannelGuide.ranked(this,channel);playLine(0);}
+            else waitForNetwork();
+        }
+    };
+    void waitForNetwork(){main.removeCallbacks(reconnect);main.postDelayed(reconnect,3000);}
+
     FrameLayout root, stage;
     SurfaceView surface;
     LinearLayout top, body, playerPane, directory, overlay, controls;
@@ -92,11 +108,25 @@ public class LiveActivity extends Activity {
         t.setMinHeight(dp(tv?40:44));t.setId(View.generateViewId());
         t.setFocusable(true);t.setOnClickListener(click);style(t,false);return t;
     }
+    private final Set<Dialog> openSheets=new HashSet<>();
+    private AlertDialog.Builder menuBuilder(){
+        return new AlertDialog.Builder(this) {
+            @Override public AlertDialog create(){
+                AlertDialog dialog=super.create();
+                openSheets.add(dialog);
+                dialog.setOnDismissListener(d->openSheets.remove(dialog));
+                return dialog;
+            }
+        };
+    }
+
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         tv=Node.tv(this);
+        quiet=new QuietChecks(this);
+        simple=Node.prefs(this).getBoolean("simple",false);
         logos=Node.prefs(this).getBoolean("stationLogos",false);
         root=new FrameLayout(this);root.setBackgroundColor(BG);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,i)->{
@@ -127,14 +157,19 @@ public class LiveActivity extends Activity {
         FrameLayout.LayoutParams corner=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.TOP|Gravity.END);
         corner.setMargins(dp(12),dp(12),dp(12),dp(12));stage.addView(numberBadge,corner);
         stage.setOnClickListener(v->{
-            if(fullscreen) {setOverlay(overlay.getVisibility()!=View.VISIBLE);armHide();}
+            if(fullscreen) {
+                if(overlay.getVisibility()==View.VISIBLE && failed){setOverlay(false);}
+                else showChannels();
+            }
             else if(channel!=null && session!=null) setFull(true);
             else if(channel!=null)togglePlay();
             else if(!shown.isEmpty()) choose(shown.get(0));
         });
         GestureDetector swipes=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
             public boolean onDown(MotionEvent e){return true;}
-            public boolean onSingleTapUp(MotionEvent e){return stage.performClick();}
+            public boolean onSingleTapConfirmed(MotionEvent e){return stage.performClick();}
+            public boolean onDoubleTap(MotionEvent e){quickMenu();return true;}
+            public void onLongPress(MotionEvent e){quickMenu();}
             public boolean onFling(MotionEvent a,MotionEvent b,float vx,float vy){
                 if(a==null||b==null)return false;
                 float x=b.getX()-a.getX(),y=b.getY()-a.getY();
@@ -195,7 +230,7 @@ public class LiveActivity extends Activity {
         }
         reload();
         if(GuideNow.cached(this))readGuide(false);
-        if(tv)list.post(()->{list.requestFocusFromTouch();list.setSelection(0);});
+
     }
 
     void layoutPage(){
@@ -227,9 +262,49 @@ public class LiveActivity extends Activity {
         b.putString("group",group);b.putString("query",query);b.putBoolean("favorites",favOnly);
         super.onSaveInstanceState(b);
     }
-    @Override protected void onStart(){super.onStart(); foreground=true;main.postDelayed(updateClock,60000);}
+    @Override protected void onStart(){
+        super.onStart();
+        if(foreground)return;
+        foreground=true;
+        main.postDelayed(updateClock,60000);
+        if(autoOpen())openLast();
+    }
+    boolean autoOpen(){return true;}
+
+    void openLast(){
+        if(!foreground)return;
+        query=group="";
+        favOnly=simple && !ChannelGuide.filter(this,all,"","",true).isEmpty();
+        applyFilter(false);
+        if(shown.isEmpty()){
+            setFull(false);message="没有可用频道，请选择全国或导入列表";render();return;
+        }
+        Channel first=shown.get(0);
+        String last=Node.prefs(this).getString("lastStation","");
+        for(Channel ch:shown)if(ch.id.equals(last)){first=ch;break;}
+        setFull(true);
+        startChannel(first,true);
+    }
+
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if(!foreground)return;
+        if(session==null||failed||paused)openLast();
+        else {setFull(true);setOverlay(false);}
+    }
+
+    @Override protected void onResume(){
+        super.onResume();
+        if(fullscreen)systemBars(true);
+    }
     @Override protected void onStop(){
-        foreground=false;clearNumber();main.removeCallbacks(updateClock);release();super.onStop();
+        foreground=false;clearNumber();
+        if(pairing!=null)pairing.close();
+        for(Dialog popup:new ArrayList<>(openSheets))popup.dismiss();
+        openSheets.clear();
+        if(chooser!=null&&chooser.isShowing())chooser.dismiss();
+        main.removeCallbacks(updateClock);release();super.onStop();
     }
     @Override protected void onRestart(){
         super.onRestart();reload();
@@ -265,7 +340,7 @@ public class LiveActivity extends Activity {
 
     void scopeDialog(){
         String[] values={"all","cn","hn","custom","extra"};
-        new AlertDialog.Builder(this).setTitle("频道与检测共用列表")
+        menuBuilder().setTitle("频道与检测共用列表")
             .setItems(new String[]{"本省 + 全国","仅全国","仅河南","仅本省","扩展列表 · myTV","管理列表、地区与导入"},(d,i)->{
                 if(i==5){openDetector();return;}
                 if(i==4&&Lists.one(this,"extra").isEmpty()){extras();return;}
@@ -274,21 +349,21 @@ public class LiveActivity extends Activity {
                 release();
                 Node.prefs(this).edit().putString("profile",values[i]).remove("ended.http")
                     .remove("last.http").remove(ReportSync.TIME).apply();
-                query=group="";favOnly=false;channel=null;reload();
+                query=group="";favOnly=false;channel=null;reload();openLast();
             }).show();
     }
     void groupDialog(){
         LinkedHashSet<String> groups=new LinkedHashSet<>();
         for(Channel c:all)groups.add(c.group);
         List<String> labels=new ArrayList<>(groups);labels.add(0,"全部分组");
-        new AlertDialog.Builder(this).setTitle("频道分组")
+        menuBuilder().setTitle("频道分组")
             .setItems(labels.toArray(new String[0]),(d,i)->{group=i==0?"":labels.get(i);applyFilter(true);}).show();
     }
     void search(){
         if(!query.isEmpty()){query="";applyFilter(true);return;}
         EditText input=new EditText(this);
         input.setHint("频道名或分组");input.setSingleLine();input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("搜索频道").setView(input)
+        AlertDialog dialog=menuBuilder().setTitle("搜索频道").setView(input)
             .setPositiveButton("搜索",(d,i)->{query=input.getText().toString().trim();applyFilter(true);})
             .setNegativeButton("取消",null).create();
         input.setOnEditorActionListener((v,action,e)->{
@@ -304,8 +379,8 @@ public class LiveActivity extends Activity {
     void extras(){
         String[] items={"导入 myTV 综合订阅","导入地方卫视","网页频道 · 浏览器打开",
             "更新节目单 · myEPG",logos?"关闭在线台标":"开启在线台标 · myTVlogo",
-            "导出给 VsTV · M3U","交给 myTV 播放或添加订阅","关于与开源许可"};
-        new AlertDialog.Builder(this).setTitle("来源与播放器").setItems(items,(d,i)->{
+            "导出给 VsTV · M3U","交给 myTV 播放或添加订阅","关于与开源许可","自动选源与回传","手机扫码管理","长辈模式与快捷操作"};
+        menuBuilder().setTitle("来源与播放器").setItems(items,(d,i)->{
             switch(i){
                 case 0: confirmImport(PublicFeeds.PLAYLIST,false);break;
                 case 1: confirmImport(PublicFeeds.LOCAL,false);break;
@@ -315,6 +390,9 @@ public class LiveActivity extends Activity {
                     adapter.notifyDataSetChanged();toast(logos?"已开启在线台标":"已关闭在线台标");break;
                 case 5: exportList();break;
                 case 6: externalPlayer();break;
+                case 8:automation();break;
+                case 9:pairPhone();break;
+                case 10:quickMenu();break;
                 default: about();
             }
         }).show();
@@ -324,7 +402,7 @@ public class LiveActivity extends Activity {
         if(!web && MonitorJob.scheduled(this)){
             toast("导入前请到链接检测页关闭自动检测");return;
         }
-        new AlertDialog.Builder(this).setTitle(web?"读取网页频道？":"选择外部订阅分组")
+        menuBuilder().setTitle(web?"读取网页频道？":"选择外部订阅分组")
             .setMessage("从 mytv-android 的公开仓库读取清单，请确认有权使用。"+
                 (web?"网页在外部浏览器打开，不执行订阅脚本。":"只保留支持的 HTTP(S) 直链，不导入脚本或占位符。将独立保存为扩展列表。"))
             .setPositiveButton("读取",(d,w)->readFeed(urls,web)).setNegativeButton("取消",null).show();
@@ -352,7 +430,7 @@ public class LiveActivity extends Activity {
             String g=keys.get(i);labels[i]=(g.isEmpty()?"未分组":g)+"   ·   "+groups.get(g);
             checked[i]=rows.size()<=2000;
         }
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("选择分组 · 最多 2,000 条")
+        AlertDialog dialog=menuBuilder().setTitle("选择分组 · 最多 2,000 条")
             .setMultiChoiceItems(labels,checked,(d,i,v)->checked[i]=v)
             .setPositiveButton("替换扩展列表",null).setNegativeButton("取消",null).create();
         dialog.show();
@@ -362,7 +440,7 @@ public class LiveActivity extends Activity {
             if(count==0||count>2000){toast("当前选中 "+count+" 条，请选 1 至 2,000 条");return;}
             try{
                 Lists.saveExtra(this,PublicFeeds.subset(rows,selected));
-                dialog.dismiss();release();channel=null;group=query="";favOnly=false;reload();
+                dialog.dismiss();release();channel=null;group=query="";favOnly=false;reload();openLast();
                 toast("已导入 "+count+" 条线路");
             }catch(IOException e){toast("未能保存，请减少分组或等待任务完成");}
         });
@@ -373,7 +451,7 @@ public class LiveActivity extends Activity {
             Catalog.Entry e=rows.get(i);
             names[i]=e.name+"  ·  "+android.net.Uri.parse(e.url).getHost();
         }
-        new AlertDialog.Builder(this).setTitle("网页频道 · 打开外部网页")
+        menuBuilder().setTitle("网页频道 · 打开外部网页")
             .setItems(names,(d,i)->{
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(rows.get(i).url))
@@ -400,7 +478,7 @@ public class LiveActivity extends Activity {
         },"KankanGuide").start();
     }
     void exportList(){
-        new AlertDialog.Builder(this).setTitle("在 VsTV 中使用")
+        menuBuilder().setTitle("在 VsTV 中使用")
             .setMessage("将当前列表和优选线路保存为 M3U 文件。在 VsTV 的添加直播源中选择本地文件。导出的文件含真实地址，请仅供自用。")
             .setPositiveButton("保存 M3U",(d,w)->{
                 try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -428,7 +506,7 @@ public class LiveActivity extends Activity {
         return new Intent(Intent.ACTION_VIEW,uri).setPackage("com.github.mytv.android");
     }
     void externalPlayer(){
-        new AlertDialog.Builder(this).setTitle("发送到已安装的 myTV 原版")
+        menuBuilder().setTitle("发送到已安装的 myTV 原版")
             .setItems(new String[]{"发送当前频道及线路地址","添加全国订阅","添加河南订阅"},(d,i)->{
                 if(i==0&&channel==null){toast("请先选择频道");return;}
                 String url=i==0?channel.sources.get(line).url:"https://kan.example.org/"+(i==1?"cn":"hn")+".m3u";
@@ -444,14 +522,14 @@ public class LiveActivity extends Activity {
         attempts=0;playLine(Math.floorMod(line+delta,channel.sources.size()));
     }
     void about(){
-        new AlertDialog.Builder(this).setTitle("看看直播 · 1.4")
-            .setMessage("播放采用 AndroidX Media3 ExoPlayer，移植了 VsTV 2.2.3 的直播缓冲、解码回退与数字选台逻辑（MIT）。请仅观看有权访问的内容，播放请求直接发往内容提供者。不会将观看记录或视频上传至检测服务。\n\n全屏控制栏隐藏后，遥控器数字键选台，上下换台、左右换线、确认显示控制。手机上下滑动换台，左右滑动换线。")
+        menuBuilder().setTitle("看看直播 · 1.5")
+            .setMessage("播放采用 AndroidX Media3 ExoPlayer，移植了 VsTV 2.2.3 的直播缓冲、解码回退与数字选台逻辑（MIT）。请仅观看有权访问的内容，播放请求直接发往内容提供者。不会将观看记录或视频上传至检测服务。\n\n全屏控制栏隐藏后，遥控器数字键选台，上下换台、左右换线、确认选台，菜单键打开设置。手机上下滑动换台，左右滑动换线。")
             .setPositiveButton("知道了",null).setNeutralButton("开源许可",(d,w)->licenses()).show();
     }
     void licenses(){
         try {
             String licenses=new String(Node.read(getAssets().open("LICENSE-VSTV.txt")),java.nio.charset.StandardCharsets.UTF_8)+"\n"+new String(Node.read(getAssets().open("NOTICE.txt")),java.nio.charset.StandardCharsets.UTF_8)+"\n"+new String(Node.read(getAssets().open("LICENSE-2.0.txt")),java.nio.charset.StandardCharsets.UTF_8);
-            new AlertDialog.Builder(this).setTitle("第三方组件").setMessage(licenses).setPositiveButton("关闭",null).show();
+            menuBuilder().setTitle("第三方组件").setMessage(licenses).setPositiveButton("关闭",null).show();
         } catch(Exception e) {toast("无法读取许可清单");}
     }
     void openDetector(){
@@ -469,8 +547,12 @@ public class LiveActivity extends Activity {
         choose(shown.get(position));list.setSelection(position);
     }
     void choose(Channel item){
+        startChannel(item,false);
+    }
+    void startChannel(Channel item,boolean auto){
         clearNumber();
-        channel=item;attempts=0;
+        automatic=auto;fallback=0;
+        channel=ChannelGuide.ranked(this,item);attempts=0;
         playLine(0);
     }
     void step(int delta){
@@ -483,7 +565,7 @@ public class LiveActivity extends Activity {
         if(channel==null){step(1);return;}
         if(session==null){attempts=0;playLine(line);return;}
         paused=!paused;
-        if(paused){message="已暂停";session.pause();}
+        if(paused){quiet.stop();message="已暂停";session.pause();}
         else{rendering=false;message="正在缓冲";session.resume();}
         render();
     }
@@ -499,7 +581,7 @@ public class LiveActivity extends Activity {
             }catch(Exception ignored){}
             labels[i]="线路 "+(i+1)+"    "+measurement;
         }
-        new AlertDialog.Builder(this).setTitle(channel.name+" · 选择线路")
+        menuBuilder().setTitle(channel.name+" · 选择线路")
             .setSingleChoiceItems(labels,line,(d,i)->{d.dismiss();attempts=0;playLine(i);}).show();
     }
 
@@ -509,23 +591,30 @@ public class LiveActivity extends Activity {
     void playLine(int index){
         release(); line=index;
         if(!foreground||channel==null)return;
-        if(!networkAvailable()){fail(Node.tv(this)?"请连接 Wi-Fi 或网线":"请连接可用的 Wi-Fi 后重试");return;}
-        synchronized(Node.class){
-            if(Node.busy){fail("正在检测，可到检测页停止后重试");return;}
-            Node.watching=true;
-        }
+        if(!networkAvailable()){fail(tv?"等待 Wi-Fi 或网线连接":"等待 Wi-Fi 连接");waitForNetwork();return;}
+        Node.takePlayback();
         final int run=generation;
+        final long started=SystemClock.elapsedRealtime();
+        final Catalog.Entry activeSource=channel.sources.get(index);
         attempts++;
         message=attempts==1?"正在连接":"正在换线";failed=false;render();
         try{
             session=createEngine(new LiveEngine.Listener(){
+                boolean measured;
                 public void onPlaying(){
                     if(run!=generation||!foreground||paused)return;
-                    rendering=true;message="正在播放";render();armHide();
+                    if(!measured){
+                        measured=true;
+                        ChannelGuide.played(LiveActivity.this,activeSource,(int)(SystemClock.elapsedRealtime()-started));
+                        Node.prefs(LiveActivity.this).edit().putString("lastStation",channel.id).apply();
+                    }
+                    automatic=false;rendering=true;message="正在播放";render();
+                    if(fullscreen)setOverlay(false);
+                    quiet.stable();
                 }
                 public void onBuffering(){
                     if(run!=generation||paused)return;
-                    message="正在缓冲";render();
+                    quiet.stop();message="正在缓冲";render();
                 }
                 public void onSize(int w,int h){
                     if(run!=generation||w<=0||h<=0)return;
@@ -534,9 +623,21 @@ public class LiveActivity extends Activity {
                 public void onFailure(String reason){
                     main.post(()->{
                         if(run!=generation||!foreground)return;
-                        if(!paused && !LiveEngine.NETWORK_CHANGED.equals(reason)&&attempts<channel.sources.size())
+                        if(LiveEngine.NETWORK_CHANGED.equals(reason)){
+                            fail(reason);waitForNetwork();return;
+                        }
+                        if(paused||LiveEngine.AUDIO_INTERRUPTED.equals(reason)||"播放已结束".equals(reason)){
+                            fail(reason);return;
+                        }
+                        ChannelGuide.failed(LiveActivity.this,activeSource);
+                        if(attempts<channel.sources.size()){
                             playLine((line+1)%channel.sources.size());
-                        else fail(reason);
+                        }else if(automatic && fallback<Math.min(2,shown.size()-1)){
+                            fallback++;
+                            int next=(shown.indexOf(channel)+1)%shown.size();
+                            channel=ChannelGuide.ranked(LiveActivity.this,shown.get(next));
+                            attempts=0;playLine(0);
+                        }else fail(reason);
                     });
                 }
             });
@@ -545,7 +646,8 @@ public class LiveActivity extends Activity {
     }
 
     void release(){
-        generation++;main.removeCallbacks(hide);
+        generation++;main.removeCallbacks(hide);main.removeCallbacks(reconnect);
+        quiet.stop();
         if(session!=null){session.release();session=null;}
         Node.watching=false;rendering=false;paused=false;videoHeight=videoWidth=0;
         if(stage!=null)stage.setKeepScreenOn(false);
@@ -565,7 +667,7 @@ public class LiveActivity extends Activity {
         cover.setVisibility(rendering?View.GONE:View.VISIBLE);
         cover.invalidate();
         stage.setKeepScreenOn(session!=null&&!paused);
-        if(paused||failed||!rendering)setOverlay(true);
+        if(paused||failed||!rendering)setOverlay(!fullscreen||failed||paused);
         adapter.notifyDataSetChanged();
     }
 
@@ -597,6 +699,11 @@ public class LiveActivity extends Activity {
             stage.removeView(overlay);playerPane.addView(overlay,MATCH,WRAP);
             setOverlay(true);layoutPage();
         }
+        systemBars(value);
+        if(tv)(value?toggle:list).requestFocus();
+    }
+    @SuppressWarnings("deprecation")
+    void systemBars(boolean value){
         if(Build.VERSION.SDK_INT>=30 && getWindow().getInsetsController()!=null) {
             WindowInsetsController insets=getWindow().getInsetsController();
             if(value){
@@ -605,7 +712,6 @@ public class LiveActivity extends Activity {
             }else insets.show(WindowInsets.Type.systemBars());
         }else getWindow().getDecorView().setSystemUiVisibility(value?
             View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY:0);
-        if(tv)(value?toggle:list).requestFocus();
     }
     void setOverlay(boolean visible){overlay.setVisibility(visible?View.VISIBLE:View.GONE);}
     void armHide(){
@@ -613,8 +719,96 @@ public class LiveActivity extends Activity {
         if(fullscreen&&rendering&&!paused)main.postDelayed(hide,4500);
     }
     @Override public void onBackPressed(){if(fullscreen)setFull(false);else super.onBackPressed();}
+    void showChannels(){
+        if(chooser!=null&&chooser.isShowing())return;
+        if(shown.isEmpty()){setFull(false);return;}
+        setOverlay(false);
+        try{
+            Class<?> panel=Class.forName("app.kankantv.player.VsPanel");
+            chooser=(Dialog)panel.getMethod("show",LiveActivity.class).invoke(null,this);
+        }catch(ReflectiveOperationException | LinkageError ex){
+            // Minimal Java-only build and devices without Compose support.
+            setFull(false);
+            int pos=Math.max(0,shown.indexOf(channel));
+            list.requestFocus();list.setSelection(pos);
+        }
+    }
+
+    void quickMenu(){
+        boolean linked=pairing!=null&&pairing.isOpen();
+        String[] options={"频道列表","选择线路","播放 / 暂停","收藏或取消收藏",
+            simple?"关闭长辈模式":"开启长辈模式 · 收藏优先", "频道来源","自动选源与回传","链接检测",
+            linked?"结束手机管理":"手机扫码管理","更多功能"};
+        menuBuilder().setTitle(channel==null?"看看直播":channel.name)
+            .setItems(options,(d,i)->{
+                switch(i){
+                    case 0:showChannels();break;
+                    case 1:lines();break;
+                    case 2:togglePlay();break;
+                    case 3:favorite();break;
+                    case 4:
+                        simple=!simple;
+                        Node.prefs(this).edit().putBoolean("simple",simple).apply();
+                        group=query="";
+                        favOnly=simple&&!ChannelGuide.filter(this,all,"","",true).isEmpty();
+                        applyFilter(true);
+                        if(simple&&!favOnly)toast("还没有收藏，暂时显示全部频道");
+                        if(!shown.isEmpty()&&!shown.contains(channel))choose(shown.get(0));
+                        break;
+                    case 5:scopeDialog();break;
+                    case 6:automation();break;
+                    case 7:openDetector();break;
+                    case 8:pairPhone();break;
+                    default:extras();
+                }
+            }).show();
+    }
+    void pairPhone(){
+        if(pairing!=null&&pairing.isOpen()){pairing.close();toast("已结束手机管理");return;}
+        pairing=new TvPairing(this,all,new TvPairing.Listener(){
+            public void onSelect(Channel item){
+                if(!foreground)return;
+                if(!shown.contains(item)){group=query="";favOnly=false;applyFilter(false);}
+                setFull(true);choose(item);
+            }
+            public void onFavoritesChanged(){applyFilter(false);}
+            public void onImported(){release();channel=null;reload();openLast();}
+        });
+        pairing.show();
+    }
+    void automation(){
+        SharedPreferences prefs=Node.prefs(this);
+        boolean[] choices={prefs.getBoolean("quietChecks",true),prefs.getBoolean("communityAuto",false)};
+        menuBuilder().setTitle("自动选源与回传")
+            .setMultiChoiceItems(new String[]{"稳定播放时轻量检测 · 仅本机","允许自动上传检测结果到大阪"},choices,(d,i,v)->choices[i]=v)
+            .setPositiveButton("保存",(d,w)->{
+                boolean contains=prefs.getBoolean("communityAuto",false);
+                prefs.edit().putBoolean("quietChecks",choices[0]).apply();
+                if(choices[1]&&!contains){
+                    menuBuilder().setTitle("单独确认境外自动回传")
+                        .setMessage("接收服务：看看检测 node.example.org（日本大阪）。用于按地区汇总链接可达性，通过 HTTPS 发送列表类型、省份、运营商、地址摘要、检测时间、HTTP 状态和耗时。服务可见出口 IP，摘要可与公开链接关联。仅统计近 7 天，不发送视频、原始链接、上次频道、播放历史或 Wi-Fi 名称。可随时在本页关闭并清除待传数据，不影响观看。")
+                        .setPositiveButton("同意自动回传",(dlg,j)->prefs.edit().putBoolean("communityAuto",true).apply())
+                        .setNegativeButton("只留本机",null).show();
+                }else if(!choices[1]&&contains){
+                    prefs.edit().remove("communityAuto").apply();
+                    AutoReports.clear(this);toast("已关闭社区自动回传");
+                }
+            }).setNegativeButton("取消",null).show();
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         int k=e.getKeyCode();
+        if(k==KeyEvent.KEYCODE_DPAD_CENTER && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0)longConfirm=false;
+        if(fullscreen && k==KeyEvent.KEYCODE_DPAD_CENTER && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==1){
+            longConfirm=true; quickMenu();return true;
+        }
+        if(longConfirm && k==KeyEvent.KEYCODE_DPAD_CENTER){
+            if(e.getAction()==KeyEvent.ACTION_UP)longConfirm=false;
+            return true;
+        }
+        if(k==KeyEvent.KEYCODE_MENU || k==KeyEvent.KEYCODE_SETTINGS){
+            if(e.getAction()==KeyEvent.ACTION_UP)quickMenu();
+            return true;
+        }
         if(k>=KeyEvent.KEYCODE_0 && k<=KeyEvent.KEYCODE_9){
             if(e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && number.length()<4){
                 main.removeCallbacks(tuneNumber);
@@ -641,7 +835,7 @@ public class LiveActivity extends Activity {
                 return true;
             }
             if(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){
-                if(e.getAction()==KeyEvent.ACTION_UP){setOverlay(true);toggle.requestFocus();armHide();}
+                if(e.getAction()==KeyEvent.ACTION_UP)showChannels();
                 return true;
             }
         }

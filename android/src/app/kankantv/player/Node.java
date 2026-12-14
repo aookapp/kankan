@@ -134,6 +134,22 @@ final class Node {
 
     static void cancel() { stop.set(true); }
 
+    static synchronized void takePlayback() {
+        watching=true;
+        if(busy)cancel();
+    }
+
+    static void record(Context c,SharedPreferences p,SharedPreferences.Editor save,
+                       Catalog.Entry item,Playback.Result r) throws JSONException {
+        String key=resultKey(c,item.id);
+        JSONObject row=new JSONObject(p.getString(key,"{}"));
+        row.put("samples",row.optInt("samples")+1);
+        row.put("passes",row.optInt("passes")+(r.ok?1:0));
+        row.put("ok",r.ok).put("reason",r.reason).put("status",r.status);
+        row.put("responseMs",r.responseMs).put("time",System.currentTimeMillis());
+        save.putString(key,row.toString());
+    }
+
     static boolean start(Context context, boolean user, Runnable callback) {
         return start(context, user, false, callback);
     }
@@ -154,7 +170,9 @@ final class Node {
         new Thread(() -> {
             try {
                 if (syncOnly) {
-                    status = ReportSync.upload(c, n, signal);
+                    if(ReportSync.privateMode(c)||prefs(c).getBoolean("communityAuto",false)){
+                        AutoReports.enqueue(c);status=AutoReports.flush(c,n,signal);
+                    }else status = ReportSync.upload(c, n, signal);
                 } else {
                     String message;
                     try { message = run(c, n, user, signal, Playback::play); }
@@ -219,13 +237,7 @@ final class Node {
                 while (count<batch.size() && results.get(count)!=null) {
                     Catalog.Entry item=batch.get(count);
                     Playback.Result r=results.get(count);
-                    String key=resultKey(c,item.id);
-                    JSONObject row=new JSONObject(p.getString(key,"{}"));
-                    row.put("samples",row.optInt("samples")+1);
-                    row.put("passes",row.optInt("passes")+(r.ok?1:0));
-                    row.put("ok",r.ok).put("reason",r.reason).put("status",r.status);
-                    row.put("responseMs",r.responseMs).put("time",System.currentTimeMillis());
-                    save.putString(key,row.toString());
+                    record(c,p,save,item,r);
                     count++;
                     if(r.ok) passed++;
                 }
@@ -237,10 +249,11 @@ final class Node {
             if(count<batch.size()) signal.set(true);
             workers.shutdownNow();
         }
-        if (ReportSync.privateMode(c) && !signal.get()) {
+        if ((ReportSync.privateMode(c) || p.getBoolean("communityAuto",false)) && !signal.get()) {
             syncing = true;
             status = "正在同步检测结果";
-            ReportSync.upload(c, n, signal);
+            AutoReports.enqueue(c);
+            AutoReports.flush(c,n,signal);
         }
         return "完成 " + (prior+count) + " 条 · " + passed + " 条可达";
     }

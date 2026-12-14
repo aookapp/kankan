@@ -67,6 +67,27 @@ public final class GuideNow {
         if (!options.contains(station)) options.add(station);
     }
 
+    public static final class Slot {
+        public final long start,end;
+        public final String title;
+        Slot(long start,Show show){this.start=start;end=show.end;title=show.title;}
+    }
+
+    List<Slot> programmes(String channel) {
+        List<Slot> rows=new ArrayList<>();
+        List<Station> options=byName.get(key(channel));
+        if(options==null || options.isEmpty()) return rows;
+        long now=System.currentTimeMillis();
+        Station chosen=options.get(0);
+        for(Station candidate:options){
+            Map.Entry<Long,Show> item=candidate.schedule.floorEntry(now);
+            if(item!=null&&item.getValue().end>now){chosen=candidate;break;}
+        }
+        for(Map.Entry<Long,Show> item:chosen.schedule.entrySet()) {
+            if(item.getValue().end>now-3600000L) rows.add(new Slot(item.getKey(),item.getValue()));
+        }
+        return rows;
+    }
     public String now(String name) { return at(name, System.currentTimeMillis(), false); }
     public String next(String name) { return at(name, System.currentTimeMillis(), true); }
 

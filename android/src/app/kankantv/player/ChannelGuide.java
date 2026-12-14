@@ -2,6 +2,7 @@ package app.kankantv.player;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Network;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -19,12 +20,17 @@ public final class ChannelGuide {
     private static final long WEEK = 7L * 86400000;
     private static final Pattern SEPARATORS = Pattern.compile("[-_\\s　]+");
     private static final String FAVORITES = "channel_favorites";
+    private static final String FEEDBACK = "channel_feedback";
+    private static final int MAX_RESULTS = 512;
+    private static final long COOLDOWN = 10 * 60 * 1000L;
+    private static final long DAY = 86400000L;
 
     private ChannelGuide() {}
 
     public static final class Channel {
         public final String id, name, group;
         public final List<Catalog.Entry> sources;
+        private final List<Catalog.Entry> original, ordered;
         private final String searchName, searchGroup;
 
         private Channel(String identity, List<Catalog.Entry> entries) {
@@ -35,7 +41,9 @@ public final class ChannelGuide {
             id = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();
             searchName = normalize(name);
             searchGroup = normalize(group);
-            sources = Collections.unmodifiableList(entries);
+            original = entries;
+            ordered = new ArrayList<>(entries);
+            sources = Collections.unmodifiableList(ordered);
         }
     }
 
@@ -68,24 +76,111 @@ public final class ChannelGuide {
         }
     }
 
+    // A bound home remains recognizable on reconnect. Otherwise use only the
+    // current network handle. No new location permission or SSID storage.
+    private static String scope(Context c) {
+        Network network = Node.wifi(c);
+        String home = Node.prefs(c).getString("home", "");
+        String identity = !Node.tv(c) && !home.isEmpty() && Node.atHome(c)
+                ? "home:" + home : "link:" + (network == null ? "offline" : network.getNetworkHandle());
+        String key = Node.region(c) + ":" + Node.carrier(c) + ":" + identity;
+        return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString() + ".";
+    }
+
+    // One local value per network and URL digest: timestamp in the high bits,
+    // first-frame latency + 1 in the low 16 bits. Zero denotes a failed tune.
+    private static boolean valid(long value, long now) {
+        long age = now - (value >>> 16);
+        return age >= 0 && age < ((value & 0xffff) == 0 ? COOLDOWN : WEEK);
+    }
+
+    private static synchronized void remember(Context c, Catalog.Entry item, int latency) {
+        SharedPreferences p = c.getSharedPreferences(FEEDBACK, Context.MODE_PRIVATE);
+        String key = scope(c) + item.id;
+        long now = System.currentTimeMillis();
+        SharedPreferences.Editor edit = p.edit();
+        long oldest = Long.MAX_VALUE;
+        String victim = null;
+        int size = 0;
+        for (Map.Entry<String, ?> entry : p.getAll().entrySet()) {
+            if (key.equals(entry.getKey())) continue;
+            Object data = entry.getValue();
+            if (!(data instanceof Long) || !valid((Long)data, now)) {
+                edit.remove(entry.getKey());
+                continue;
+            }
+            size++;
+            if ((Long)data < oldest) {
+                oldest = (Long)data;
+                victim = entry.getKey();
+            }
+        }
+        if (size >= MAX_RESULTS && victim != null) edit.remove(victim);
+        edit.putLong(key, (now << 16) | (latency + 1)).apply();
+    }
+
+    public static void played(Context c, Catalog.Entry item, int firstFrameMs) {
+        if (firstFrameMs >= 0) remember(c, item, Math.min(firstFrameMs, 60000));
+    }
+
+    public static void failed(Context c, Catalog.Entry item) {
+        remember(c, item, -1);
+    }
+
+    private static final class Ranking {
+        private final SharedPreferences http;
+        private final Map<String, ?> feedback;
+        private final String prefix, network;
+        private final long now = System.currentTimeMillis();
+
+        Ranking(Context c) {
+            http = Node.prefs(c);
+            feedback = c.getSharedPreferences(FEEDBACK, Context.MODE_PRIVATE).getAll();
+            prefix = Node.resultKey(c, "");
+            network = scope(c);
+        }
+
+        long score(Catalog.Entry e) {
+            long httpScore = priority(http.getString(prefix + e.id, null), now);
+            Object stored = feedback.get(network + e.id);
+            if (!(stored instanceof Long)) return httpScore;
+            long value = (Long)stored;
+            if (!valid(value, now)) return httpScore;
+            int frame = (int)(value & 0xffff) - 1;
+            if (frame < 0) return -1_000_000_000L + httpScore;
+            // Recent rendering beats HTTP alone. Prefer today's successful tunes,
+            // then 100ms startup bands, then the HTTP pass rate and response time.
+            long tier = now - (value >>> 16) < DAY ? 2 : 1;
+            return tier * 10_000_000_000L - (frame / 100) * 10_000_000L + httpScore;
+        }
+
+        Channel sort(Channel channel) {
+            if (channel.original.size() < 2) return channel;
+            Map<String, Long> scores = new HashMap<>();
+            for (Catalog.Entry e : channel.original) scores.put(e.id, score(e));
+            channel.ordered.clear();
+            channel.ordered.addAll(channel.original);
+            channel.ordered.sort((a, b) -> Long.compare(scores.get(b.id), scores.get(a.id)));
+            return channel;
+        }
+    }
+
+    // Re-rank only when selecting a channel, never while cycling its alternatives.
+    public static Channel ranked(Context c, Channel channel) {
+        return new Ranking(c).sort(channel);
+    }
+
     public static List<Channel> load(Context c) {
         List<Catalog.Entry> entries = Node.load(c);
-        SharedPreferences prefs = Node.prefs(c);
-        long now = System.currentTimeMillis();
+        Ranking ranking = new Ranking(c);
         Map<String, List<Catalog.Entry>> grouped = new LinkedHashMap<>();
-        Map<String, Integer> scores = new HashMap<>();
         for (Catalog.Entry e : entries) {
             String key = e.group.length() + ":" + e.group + e.name;
             grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(e);
-            scores.put(e.id, priority(prefs.getString(Node.resultKey(c, e.id), null), now));
         }
         List<Channel> channels = new ArrayList<>(grouped.size());
-        for (Map.Entry<String, List<Catalog.Entry>> item : grouped.entrySet()) {
-            List<Catalog.Entry> group = item.getValue();
-            // Stable sort preserves playlist order among all ties and untested sources.
-            group.sort((a, b) -> Integer.compare(scores.get(b.id), scores.get(a.id)));
-            channels.add(new Channel(item.getKey(), group));
-        }
+        for (Map.Entry<String, List<Catalog.Entry>> item : grouped.entrySet())
+            channels.add(ranking.sort(new Channel(item.getKey(), item.getValue())));
         return channels;
     }
 

@@ -6,6 +6,8 @@ param(
     [string]$BuildTools,
     [string]$ArtifactsRoot,
     [string]$SecureRoot,
+    [string]$Gradle,
+    [switch]$JavaTestsOnly,
     [switch]$UnsignedOnly
 )
 
@@ -105,38 +107,63 @@ $dest = Join-Path $release $name
 Copy-Item -LiteralPath "$PSScriptRoot/res" -Destination "$run/res" -Recurse
 New-Item -ItemType Directory -Path "$run/res/drawable-xhdpi" -Force | Out-Null
 New-KankanBanner "$run/res/drawable-xhdpi/tv_banner.png" $app.application.GetAttribute('label', $androidNs)
-Invoke-AndroidTool $aapt @('compile', '--dir', "$run/res", '-o', "$run/res.zip")
-$link = @('link', '-I', $androidJar, '--manifest', $manifest, '--java', "$run/generated",
-          '--min-sdk-version', '26', '--target-sdk-version', '35', '-o', $unsigned)
-$assetDir = New-Item -ItemType Directory -Path "$run/assets"
-Copy-Item -LiteralPath "$repo/hn.m3u", "$repo/cn.m3u" -Destination $assetDir.FullName
-$media = Initialize-PlayerDependencies $cache $run
-$link += @('-A', $assetDir.FullName, '--extra-packages', ($media.Packages -join ':'))
-foreach ($dir in $media.Resources) {
-    $archive = "$dir.zip"
-    Invoke-AndroidTool $aapt @('compile', '--dir', $dir, '-o', $archive)
-    $link += $archive
-}
-Invoke-AndroidTool $aapt ($link + "$run/res.zip")
-
-$sources = Get-ChildItem -LiteralPath "$PSScriptRoot/src", "$run/generated" -Filter '*.java' -File -Recurse |
-    Sort-Object FullName | Select-Object -ExpandProperty FullName
-Invoke-AndroidTool $javac (@('-encoding', 'UTF-8', '-source', '8', '-target', '8', '-bootclasspath', "$androidJar;$BuildTools/core-lambda-stubs.jar",
-                           '-cp', ($media.Jars -join ';'), '-g:none', '-d', "$run/classes") + $sources)
-[IO.Compression.ZipFile]::CreateFromDirectory("$run/classes", "$run/classes.jar")
-Invoke-AndroidTool $java (@('-cp', $d8, 'com.android.tools.r8.D8', '--release', '--min-api', '26',
-                            '--lib', $androidJar, '--output', "$run/dex", "$run/classes.jar") + $media.Jars)
-
-$apk = [IO.Compression.ZipFile]::Open($unsigned, [IO.Compression.ZipArchiveMode]::Update)
-try {
-    if (!(Test-Path -LiteralPath "$run/dex/classes.dex")) { throw 'D8 did not produce classes.dex' }
-    foreach ($file in Get-ChildItem -LiteralPath "$run/dex" -File -Filter 'classes*.dex' | Sort-Object Name) {
-        $dex = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-            $apk, $file.FullName, $file.Name, [IO.Compression.CompressionLevel]::NoCompression)
-        $dex.LastWriteTime = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+if (!$JavaTestsOnly) {
+    if (!$Gradle) {
+        $Gradle="$cache/gradle/gradle-8.7/bin/gradle.bat"
+        if (!(Test-Path $Gradle)) { $Gradle=(Get-Command gradle.bat -ErrorAction Stop).Source }
     }
-} finally { $apk.Dispose() }
-Invoke-AndroidTool $align @('-p', '4', $unsigned, $aligned)
+    $env:JAVA_HOME=$JdkHome
+    if (!$sdk) { $sdk="$cache/compose-sdk" }
+    $env:ANDROID_HOME=$env:ANDROID_SDK_ROOT=$sdk
+    $env:ANDROID_USER_HOME="$cache/home"
+    $env:GRADLE_USER_HOME="$ArtifactsRoot/cache/gradle-home"
+    $env:GRADLE_OPTS="-Duser.home=$cache/home -Djava.io.tmpdir=$ArtifactsRoot/tests"
+    $env:TEMP=$env:TMP="$ArtifactsRoot/tests"
+    $output="$ArtifactsRoot/builds/vstv"
+    New-Item -ItemType Directory -Force "$output/res/drawable-xhdpi","$output/assets",$env:TEMP|Out-Null
+    Copy-Item "$run/res/drawable-xhdpi/tv_banner.png" "$output/res/drawable-xhdpi/" -Force
+    Copy-Item "$repo/hn.m3u","$repo/cn.m3u","$PSScriptRoot/player-deps/LICENSE-2.0.txt","$PSScriptRoot/player-deps/LICENSE-VSTV.txt","$PSScriptRoot/player-deps/NOTICE.txt" "$output/assets/" -Force
+    Invoke-AndroidTool $Gradle @('-p',"$PSScriptRoot/vstv",'--project-cache-dir',"$ArtifactsRoot/cache/gradle-project",
+        "-PkankanOutput=$output","-Pkotlin.project.persistent.dir=$ArtifactsRoot/cache/kankan-kotlin",
+        "-PappVersion=$version","-PappCode=$($app.GetAttribute('versionCode',$androidNs))",'--console=plain','assembleRelease')
+    Copy-Item "$output/build/outputs/apk/release/KankanLive-release-unsigned.apk" $aligned
+    Invoke-AndroidTool $align @('-c','4',$aligned)
+} else {
+    # Pure Java harness used by Robolectric. Never sign or ship this variant.
+    $UnsignedOnly=$true
+    Invoke-AndroidTool $aapt @('compile', '--dir', "$run/res", '-o', "$run/res.zip")
+    $link = @('link', '-I', $androidJar, '--manifest', $manifest, '--java', "$run/generated",
+              '--min-sdk-version', '26', '--target-sdk-version', '35', '-o', $unsigned)
+    $assetDir = New-Item -ItemType Directory -Path "$run/assets"
+    Copy-Item -LiteralPath "$repo/hn.m3u", "$repo/cn.m3u" -Destination $assetDir.FullName
+    $media = Initialize-PlayerDependencies $cache $run
+    $link += @('-A', $assetDir.FullName, '--extra-packages', ($media.Packages -join ':'))
+    foreach ($dir in $media.Resources) {
+        $archive = "$dir.zip"
+        Invoke-AndroidTool $aapt @('compile', '--dir', $dir, '-o', $archive)
+        $link += $archive
+    }
+    Invoke-AndroidTool $aapt ($link + "$run/res.zip")
+
+    $sources = Get-ChildItem -LiteralPath "$PSScriptRoot/src", "$run/generated" -Filter '*.java' -File -Recurse |
+        Sort-Object FullName | Select-Object -ExpandProperty FullName
+    Invoke-AndroidTool $javac (@('-encoding', 'UTF-8', '-source', '8', '-target', '8', '-bootclasspath', "$androidJar;$BuildTools/core-lambda-stubs.jar",
+                               '-cp', ($media.Jars -join ';'), '-g:none', '-d', "$run/classes") + $sources)
+    [IO.Compression.ZipFile]::CreateFromDirectory("$run/classes", "$run/classes.jar")
+    Invoke-AndroidTool $java (@('-cp', $d8, 'com.android.tools.r8.D8', '--release', '--min-api', '26',
+                                '--lib', $androidJar, '--output', "$run/dex", "$run/classes.jar") + $media.Jars)
+
+    $apk = [IO.Compression.ZipFile]::Open($unsigned, [IO.Compression.ZipArchiveMode]::Update)
+    try {
+        if (!(Test-Path -LiteralPath "$run/dex/classes.dex")) { throw 'D8 did not produce classes.dex' }
+        foreach ($file in Get-ChildItem -LiteralPath "$run/dex" -File -Filter 'classes*.dex' | Sort-Object Name) {
+            $dex = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $apk, $file.FullName, $file.Name, [IO.Compression.CompressionLevel]::NoCompression)
+            $dex.LastWriteTime = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+        }
+    } finally { $apk.Dispose() }
+    Invoke-AndroidTool $align @('-p', '4', $unsigned, $aligned)
+}
 if ($UnsignedOnly) {
     Get-FileHash -LiteralPath $aligned -Algorithm SHA256 | Format-List Path, Hash
     return
