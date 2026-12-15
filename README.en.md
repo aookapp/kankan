@@ -1,6 +1,6 @@
 # Kankan TV
 
-**[Download the Android APK](https://github.com/aookapp/kankan/releases/download/v2.0.1/KankanCommunity-2.0.1.apk)** · [Release notes and checksums](https://github.com/aookapp/kankan/releases/latest) · [Player source](https://github.com/aookapp/kankan/tree/release/community) · [简体中文](README.md)
+**[Download and setup (中文)](https://aookapp.github.io/kankan/)** · [Direct APK download](https://github.com/aookapp/kankan/releases/download/v2.0.1/KankanCommunity-2.0.1.apk) · [Release notes and checksums](https://github.com/aookapp/kankan/releases/latest) · [Player source](https://github.com/aookapp/kankan/tree/release/community) · [简体中文](README.md)
 
 [![Kankan TV on a phone and a TV](./docs/screens/cover.jpg)](./docs/screens.en.md)
 

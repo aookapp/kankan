@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>看看TV · 免费安卓电视和手机播放器</title>
+  <meta name="description" content="给家人用的免费开源播放器。安卓电视和手机共用一个安装包，支持遥控器换台、长辈模式和手机扫码添加频道。通用版不内置频道。">
+  <meta name="theme-color" content="#ffda43">
+  <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="https://aookapp.github.io/kankan/">
+  <meta property="og:title" content="看看TV · 安卓电视和手机通用版">
+  <meta property="og:description" content="免费开源，遥控器就能选台。下载后添加自己的频道。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://aookapp.github.io/kankan/screens/cover.jpg">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="download/site.css">
+  <script defer src="download/site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#download">跳到下载</a>
+  <header>
+    <div class="wrap bar">
+      <a class="wordmark" href="#top" aria-label="看看TV 首页">
+        <img width="46" height="46" src="icon.png" alt="">看看TV
+      </a>
+      <nav aria-label="页内导航">
+        <a href="#guide">安装指南</a>
+        <a href="#faq">常见问题</a>
+        <a class="code" href="https://github.com/aookapp/kankan/tree/release/community" aria-label="GitHub 项目源码">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.59.11.8-.25.8-.56v-2.18c-3.26.71-3.94-1.38-3.94-1.38-.53-1.35-1.3-1.71-1.3-1.71-1.06-.73.08-.72.08-.72 1.18.08 1.8 1.21 1.8 1.21 1.04 1.8 2.75 1.28 3.42.98.11-.76.41-1.28.74-1.57-2.6-.29-5.33-1.3-5.33-5.78a4.5 4.5 0 0 1 1.2-3.14c-.12-.3-.52-1.49.11-3.1 0 0 .99-.31 3.22 1.2a11.18 11.18 0 0 1 5.86 0c2.24-1.51 3.22-1.2 3.22-1.2.64 1.61.24 2.8.12 3.1a4.5 4.5 0 0 1 1.2 3.14c0 4.5-2.74 5.48-5.35 5.77.42.36.79 1.08.79 2.18v3.2c0 .31.21.68.81.56A11.7 11.7 0 0 0 12 .6Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section id="download" class="hero" aria-labelledby="intro">
+      <div class="wrap stage">
+        <div class="pitch">
+          <h1 id="intro">看电视，<br>就这么简单。</h1>
+          <p>免费开源，安卓电视和手机通用。<br>通用版不内置频道，需自行添加。</p>
+          <div class="actions">
+            <a class="primary" id="apk" href="https://github.com/aookapp/kankan/releases/download/v2.0.1/KankanCommunity-2.0.1.apk">
+              <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m17.9 7.95 1.95-3.37a.5.5 0 0 0-.87-.5L17 7.53a12.6 12.6 0 0 0-10 0L5.02 4.08a.5.5 0 0 0-.87.5L6.1 7.95A10.9 10.9 0 0 0 .4 17.6h23.2a10.9 10.9 0 0 0-5.7-9.65M6.7 14a.99.99 0 1 1 0-1.98A.99.99 0 0 1 6.7 14m10.6 0a.99.99 0 1 1 0-1.98.99.99 0 0 1 0 1.98" fill-rule="evenodd"/></svg>
+              下载安卓版 APK
+            </a>
+            <a class="scan" id="open-qr" href="download/qr.png">
+              <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zm11-1h3v3h-3zm7-1v5m-8 3h3m3 0h3"/></svg>
+              手机扫码
+            </a>
+          </div>
+          <div class="release"><a href="https://github.com/aookapp/kankan/releases/latest">v2.0.1</a><span>9.5 MiB</span><span>Android 6.0 及以上</span></div>
+          <p id="wechat" hidden>如果微信里无法下载，请从右上角菜单选择「在浏览器中打开」。</p>
+        </div>
+        <figure class="devices" aria-label="看看TV 在电视和手机上的效果">
+          <div class="tv">
+            <img src="screens/tv-channels.png" width="960" height="540" fetchpriority="high" alt="电视上左边选台，右边继续看自然节目">
+            <i></i>
+          </div>
+          <div class="phone"><img src="screens/phone-playing.png" width="360" height="800" alt="手机竖屏播放和换台按钮"></div>
+          <figcaption>节目画面仅供演示</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="wrap guide" id="guide" aria-labelledby="start">
+      <div class="section-title">
+        <h2 id="start">第一次使用</h2>
+        <div class="switch" role="group" aria-label="选择安装设备" hidden>
+          <button type="button" aria-pressed="true" aria-controls="tv-guide">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>安卓电视
+          </button>
+          <button type="button" aria-pressed="false" aria-controls="mobile-guide">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="5.5" y="2" width="13" height="20" rx="2.6"/><path d="M11 18.7h2"/></svg>安卓手机
+          </button>
+        </div>
+      </div>
+      <div id="tv-guide" class="manual">
+        <ol>
+          <li><h3>在电视上安装看看TV</h3><p>用电脑下载 APK，复制到 U 盘。把 U 盘插到电视或盒子上，在文件管理器里打开安装包，按系统提示安装。</p></li>
+          <li><h3>用手机给电视加台</h3><p>手机和电视连上同一家庭网络。首次打开，选「用手机添加」。用手机扫电视上的码，发送你有权使用的直播链接或 M3U 订阅，再回到电视上核对并保存。</p></li>
+          <li><h3>拿起遥控器，直接选台</h3><p>上下键换台，确认键打开频道列表。台号太小，可以在设置中开启「长辈模式」。</p></li>
+        </ol>
+        <figure class="example">
+          <img loading="lazy" src="screens/tv-digits.png" alt="电视数字选台界面" width="960" height="540">
+          <figcaption>遥控器没有数字键？在菜单里打开「数字选台」。</figcaption>
+        </figure>
+      </div>
+      <div id="mobile-guide" class="manual">
+        <ol>
+          <li><h3>在安卓手机上安装</h3><p>用手机浏览器点「下载安卓版 APK」，打开下载的文件，按系统提示安装。认准黄色的看看TV 图标。</p></li>
+          <li><h3>添加自己的频道</h3><p>首次打开可以直接添加直播链接、订阅 M3U 或导入本机播放列表。以后在「设置」的「我的频道」里修改。</p></li>
+          <li><h3>把喜欢的台放在一起</h3><p>上下滑动换台，点爱心收藏。点右下角全屏键横过来看，用返回键回到竖屏。</p></li>
+        </ol>
+        <figure class="example mobiles">
+          <img loading="lazy" src="screens/phone-add.png" alt="添加直播链接、订阅和播放列表" width="360" height="800">
+          <img loading="lazy" src="screens/phone-faves.png" alt="手机的收藏分组" width="360" height="800">
+        </figure>
+      </div>
+    </section>
+    <section id="faq" aria-labelledby="questions">
+      <div class="wrap help">
+        <h2 id="questions">常见问题</h2>
+        <div>
+          <details><summary>为什么装好后没有频道？</summary>
+            <p>看看TV 是免费的播放器。通用版不附带频道或节目单。请准备自己有权使用的播放地址或 M3U 列表，按<a href="#guide">安装指南</a>添加。已有文件的用户可直接选「导入播放列表」。</p>
+          </details>
+          <details><summary>微信里点了下载没反应，怎么办？</summary>
+            <p>在右上角菜单中选择「在浏览器中打开」，再点下载。也可以在电脑打开<a href="https://github.com/aookapp/kankan/releases/latest">版本发布页</a>，在 Assets 里选文件名以 .apk 结尾的安装包。</p>
+          </details>
+          <details><summary>电视和手机要分开下载吗？</summary>
+            <p>两者共用一个安装包，支持 Android 6.0 及以上。电视或盒子还需允许安装 APK，具体请看设备厂商说明。iPhone、iPad 和 Apple TV 无法安装安卓包。</p>
+          </details>
+          <details><summary>手机扫码后连不上电视？</summary>
+            <p>网页上的码用于打开下载页。添加频道要扫电视应用里「用手机添加」显示的临时码。请使用同一可信的家庭网络。配对码有效期为 5 分钟，过期后重新打开即可。请勿通过局域网配对页发送含账号或密钥的链接。</p>
+          </details>
+          <details><summary>如何更新或核对安装包？</summary>
+            <p>从<a href="https://github.com/aookapp/kankan/releases/latest">GitHub 发布页</a>获取最新的通用版，使用相同签名的新版覆盖安装。每个版本都提供文件校验值和签名证书指纹。</p>
+            <p class="hash">v2.0.1 文件 SHA-256<code>b8378ff34bc6ebf74b423f44479efe22adadb89380aaaaa9b6f6c791e77e89ce</code></p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap bar">
+    <a class="wordmark" href="#top"><img width="32" height="32" src="icon.png" alt="">看看TV</a>
+    <div><a href="https://github.com/aookapp/kankan/tree/release/community">项目源码</a><a href="https://github.com/aookapp/kankan/releases/latest">版本记录</a><a href="#download">回到下载</a></div>
+  </div></footer>
+  <dialog id="qr" aria-labelledby="qr-title">
+    <button type="button" aria-label="关闭二维码" id="dismiss" autofocus>
+      <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h2 id="qr-title">扫码打开下载页</h2>
+    <img width="656" height="656" alt="看看TV 通用版下载页二维码" src="download/qr.png">
+    <p>安卓手机扫码打开，或把这个网址发给家人。</p>
+    <a href="https://aookapp.github.io/kankan/" class="address">aookapp.github.io/kankan/</a>
+    <a class="save" download="看看TV-下载二维码.png" href="download/qr.png">保存二维码</a>
+  </dialog>
+</body>
+</html>

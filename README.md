@@ -1,6 +1,6 @@
 # 看看TV
 
-**[下载安卓通用版](https://github.com/aookapp/kankan/releases/download/v2.0.1/KankanCommunity-2.0.1.apk)**　·　[版本说明和校验文件](https://github.com/aookapp/kankan/releases/latest)　·　[播放器源码](https://github.com/aookapp/kankan/tree/release/community)　·　[English](README.en.md)
+**[官网下载与安装指南](https://aookapp.github.io/kankan/)**　·　[直接下载 APK](https://github.com/aookapp/kankan/releases/download/v2.0.1/KankanCommunity-2.0.1.apk)　·　[版本说明和校验文件](https://github.com/aookapp/kankan/releases/latest)　·　[播放器源码](https://github.com/aookapp/kankan/tree/release/community)　·　[English](README.en.md)
 
 [![看看TV 的手机播放页和电视选台界面](./docs/screens/cover.jpg)](./docs/screens.md)
 

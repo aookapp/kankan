@@ -1,0 +1,16 @@
+title: 看看TV
+description: 免费开源的安卓电视和手机播放器
+exclude:
+  - maintenance.md
+  - screens.md
+  - screens.en.md
+  - stars.svg
+  - screens/tv-switched.png
+  - screens/tv-menu.png
+  - screens/tv-fit.png
+  - screens/tv-icons.png
+  - screens/tv-large.png
+  - screens/wide-list.png
+  - screens/wide-controls.png
+  - screens/phone-nature.png
+  - screens/phone-heart.png
