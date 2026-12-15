@@ -4,28 +4,37 @@
 
 [![看看TV 的手机播放页和电视选台界面](./docs/screens/cover.jpg)](./docs/screens.md)
 
-**看看TV 是一款免费的安卓直播播放器，手机和电视都能用。** 添加频道后，再打开会优先回到上次看的台。通用版不内置频道，图中内容为模拟演示。
+**看看TV 是一款免费的安卓直播播放器，电视和手机都能用。** 添加频道后，再打开会优先回到上次看的台。通用版不内置频道，图中内容为模拟演示。
 
 ## 电视上，按熟悉的键就能换台
 
-按**上下键**换台，按**确认键**打开频道列表，选台时还能看到正在播的画面。家里长辈看不清台号，可以在设置中打开**长辈模式**。遥控器没有数字键，也能用屏幕键盘直接选台。
+按**上下键**换台，按**确认键**打开频道列表。左边找台，右边的节目接着播。按**菜单键**可以暂停或回到上一个台。
+
+<p align="center">
+  <a href="./docs/screens/tv-channels.png"><img src="./docs/screens/tv-channels.png" width="48%" alt="电视分组列表，左侧选择自然观察，右侧保留播放画面"></a>
+  <a href="./docs/screens/tv-menu.png"><img src="./docs/screens/tv-menu.png" width="48%" alt="电视播放菜单中的换台、暂停与数字选台入口"></a>
+</p>
+
+## 让爸妈照着老习惯换台
+
+打开**长辈模式**，台号和按键都会放大。按上键是加台还是减台，可以在**换台方向**里调。遥控器没有数字键，也能用屏幕键盘直接选台。
 
 <p align="center">
   <a href="./docs/screens/tv-large.png"><img src="./docs/screens/tv-large.png" width="48%" alt="长辈模式下放大的台号、频道名和选中行"></a>
   <a href="./docs/screens/tv-digits.png"><img src="./docs/screens/tv-digits.png" width="48%" alt="屏幕数字键盘预览第 12 台长江纪行"></a>
 </p>
 
+直播中断时，播放器会先重连。还连不上，就尝试同一个台的备用线路。手动换线时，线路列表会留在屏幕上。
+
 ## 手机上，常看的台放在一起
 
-打开**我的频道**，添加直播链接、M3U 订阅或本机播放列表。上下滑动换台，点亮爱心后，在**收藏**分组里就能找到喜欢的频道。
+打开**我的频道**，添加直播链接、M3U 订阅或本机播放列表。上下滑动换台，点亮爱心后，在**收藏**里就能找到喜欢的台。
 
 <p align="center">
-  <a href="./docs/screens/phone-add.png"><img src="./docs/screens/phone-add.png" width="31%" alt="我的频道，支持添加链接、M3U 订阅和本机列表"></a>
-  <a href="./docs/screens/phone-playing.png"><img src="./docs/screens/phone-playing.png" width="31%" alt="手机竖屏播放和底部全屏键"></a>
-  <a href="./docs/screens/phone-faves.png"><img src="./docs/screens/phone-faves.png" width="31%" alt="收藏分组里的常看频道"></a>
+  <a href="./docs/screens/phone-add.png"><img src="./docs/screens/phone-add.png" width="23%" alt="我的频道，支持添加链接、M3U 订阅和本机列表"></a>
+  <a href="./docs/screens/phone-playing.png"><img src="./docs/screens/phone-playing.png" width="23%" alt="手机竖屏播放和底部全屏键"></a>
+  <a href="./docs/screens/phone-faves.png"><img src="./docs/screens/phone-faves.png" width="23%" alt="收藏分组里的常看频道"></a>
 </p>
-
-直播突然中断，播放器会先重连当前频道。有备用线路时，它会尝试同台换线。手动切换线路后，列表也会留在原处。
 
 **[查看完整界面图册](./docs/screens.md)**，了解横屏播放、切换线路、画面比例和五款桌面图标。
 
