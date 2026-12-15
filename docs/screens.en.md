@@ -4,32 +4,6 @@
 
 The screenshots show Kankan TV 2.0.1 with a sample playlist in an Android simulator. The Community APK has no built-in channels. Select an image to open it at its original size.
 
-## Add a playlist and start watching
-
-On a phone, open **My Channels** in Settings or use the add button in the channel list. Choose a stream URL for a single channel, an M3U subscription for a list, or a file already on your device.
-
-<p align="center">
-  <a href="./screens/phone-add.png"><img src="./screens/phone-add.png" width="31%" alt="Add an individual stream, an M3U subscription or a file"></a>
-  <a href="./screens/phone-playing.png"><img src="./screens/phone-playing.png" width="31%" alt="Portrait playback with the full-screen button at bottom right"></a>
-  <a href="./screens/phone-nature.png"><img src="./screens/phone-nature.png" width="31%" alt="Nature programme in portrait mode"></a>
-</p>
-
-Swipe up and down to change channels. The button at bottom right enters full screen. In landscape, tap the video to reveal controls. Back exits full screen.
-
-<p align="center">
-  <a href="./screens/wide-controls.png"><img src="./screens/wide-controls.png" width="48%" alt="Landscape controls for pausing, browsing and leaving full screen"></a>
-  <a href="./screens/wide-list.png"><img src="./screens/wide-list.png" width="48%" alt="Landscape channel picker with the video still visible"></a>
-</p>
-
-## Keep favorites close
-
-Tap the heart to save a channel. Open **Favorites** to see those channels together. Turn on **Favorites only** if you want to skip the other channels when browsing.
-
-<p align="center">
-  <a href="./screens/phone-heart.png"><img src="./screens/phone-heart.png" width="48%" alt="The heart on the playback menu marks a favorite"></a>
-  <a href="./screens/phone-faves.png"><img src="./screens/phone-faves.png" width="48%" alt="Favorite channels in a dedicated group"></a>
-</p>
-
 ## Browse from the sofa
 
 Press **OK** to bring up the channel list. The video remains visible. The Menu key opens playback controls, including pause and the previous channel.
@@ -39,7 +13,7 @@ Press **OK** to bring up the channel list. The video remains visible. The Menu k
   <a href="./screens/tv-menu.png"><img src="./screens/tv-menu.png" width="48%" alt="Playback controls and the TV menu"></a>
 </p>
 
-In **Settings**, turn on **Senior mode** to enlarge the channel numbers and controls. Enter a number on the remote or open **Numeric tuning** in the menu. Confirm the channel name before pressing Play.
+In **Settings**, turn on **Senior mode** to enlarge channel numbers and controls. You can also choose whether the Up key increases or decreases the channel number. Enter a number on the remote or open **Numeric tuning** in the menu. Confirm the channel name before pressing Play.
 
 <p align="center">
   <a href="./screens/tv-large.png"><img src="./screens/tv-large.png" width="48%" alt="Large channel numbers and a high-contrast selection in senior mode"></a>
@@ -68,6 +42,32 @@ Open **Settings**, then **App icon**. The Community edition defaults to the yell
 
 <p align="center">
   <a href="./screens/tv-icons.png"><img src="./screens/tv-icons.png" width="100%" alt="Five launcher icons with the yellow one selected"></a>
+</p>
+
+## Add channels on a phone
+
+On a phone, open **My Channels** in Settings or use the add button in the channel list. Choose a stream URL for a single channel, an M3U subscription for a list, or a file already on your device.
+
+<p align="center">
+  <a href="./screens/phone-add.png"><img src="./screens/phone-add.png" width="26%" alt="Add an individual stream, an M3U subscription or a file"></a>
+  <a href="./screens/phone-playing.png"><img src="./screens/phone-playing.png" width="26%" alt="Portrait playback with the full-screen button at bottom right"></a>
+  <a href="./screens/phone-nature.png"><img src="./screens/phone-nature.png" width="26%" alt="Nature programme in portrait mode"></a>
+</p>
+
+Swipe up and down to change channels. The button at bottom right enters full screen. In landscape, tap the video to reveal controls. Back exits full screen.
+
+<p align="center">
+  <a href="./screens/wide-controls.png"><img src="./screens/wide-controls.png" width="48%" alt="Landscape controls for pausing, browsing and leaving full screen"></a>
+  <a href="./screens/wide-list.png"><img src="./screens/wide-list.png" width="48%" alt="Landscape channel picker with the video still visible"></a>
+</p>
+
+### Keep favorites close
+
+Tap the heart to save a channel. Open **Favorites** to see those channels together. Turn on **Favorites only** if you want to skip the other channels when browsing.
+
+<p align="center">
+  <a href="./screens/phone-heart.png"><img src="./screens/phone-heart.png" width="26%" alt="The heart on the playback menu marks a favorite"></a>
+  <a href="./screens/phone-faves.png"><img src="./screens/phone-faves.png" width="26%" alt="Favorite channels in a dedicated group"></a>
 </p>
 
 Original sizes are 960 × 540 for TV, 360 × 800 for phone portrait and 800 × 360 for phone landscape. The channel names and video stills are examples.

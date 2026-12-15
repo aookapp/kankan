@@ -4,28 +4,37 @@
 
 [![Kankan TV on a phone and a TV](./docs/screens/cover.jpg)](./docs/screens.en.md)
 
-**Kankan TV is a free Android player for phones and TVs.** Add your own channels and return to the last one you watched. The Community edition starts with an empty list. The screenshots use sample channels.
+**Kankan TV is a free Android player for TVs and phones.** Add your own channels and return to the last one you watched. The Community edition starts with an empty list. The screenshots use sample channels.
 
-## On a TV
+## Watching on a TV
 
-Press **OK** to browse while the video stays on screen. **Up** and **Down** change channels. Large controls make channel numbers easier to read from the sofa. If your remote has no number keys, use the on-screen keypad.
+Use **Up** and **Down** to change channels. Press **OK** to browse while the video stays visible. Press **Menu** to pause or return to the previous channel.
+
+<p align="center">
+  <a href="./docs/screens/tv-channels.png"><img src="./docs/screens/tv-channels.png" width="48%" alt="TV channel groups alongside the video"></a>
+  <a href="./docs/screens/tv-menu.png"><img src="./docs/screens/tv-menu.png" width="48%" alt="Playback controls and the TV menu"></a>
+</p>
+
+## Set up the remote for your family
+
+In **Settings**, turn on **Senior mode** for larger channel numbers and controls. Choose whether Up moves to a higher or lower channel number. If the remote has no number keys, use the on-screen keypad.
 
 <p align="center">
   <a href="./docs/screens/tv-large.png"><img src="./docs/screens/tv-large.png" width="48%" alt="Large channel numbers and a high-contrast selection in senior mode"></a>
   <a href="./docs/screens/tv-digits.png"><img src="./docs/screens/tv-digits.png" width="48%" alt="On-screen keypad with a preview of channel 12"></a>
 </p>
 
-## On a phone
+If the stream drops, the player tries to reconnect, then checks for an alternate stream for the same channel. You can also switch streams manually without closing the list.
 
-Open **My Channels** to add a stream link, subscribe to an M3U playlist or import a file. Swipe up or down to change channels. Tap the heart to keep favorites together.
+## Watching on a phone
+
+Open **My Channels** to add a stream link, subscribe to an M3U playlist or import a file. Swipe up or down to change channels. Tap the heart to save a favorite.
 
 <p align="center">
-  <a href="./docs/screens/phone-add.png"><img src="./docs/screens/phone-add.png" width="31%" alt="Add an individual stream, an M3U subscription or a file"></a>
-  <a href="./docs/screens/phone-playing.png"><img src="./docs/screens/phone-playing.png" width="31%" alt="Portrait playback with the full-screen button at bottom right"></a>
-  <a href="./docs/screens/phone-faves.png"><img src="./docs/screens/phone-faves.png" width="31%" alt="Favorite channels in a dedicated group"></a>
+  <a href="./docs/screens/phone-add.png"><img src="./docs/screens/phone-add.png" width="23%" alt="Add an individual stream, an M3U subscription or a file"></a>
+  <a href="./docs/screens/phone-playing.png"><img src="./docs/screens/phone-playing.png" width="23%" alt="Portrait playback with the full-screen button at bottom right"></a>
+  <a href="./docs/screens/phone-faves.png"><img src="./docs/screens/phone-faves.png" width="23%" alt="Favorite channels in a dedicated group"></a>
 </p>
-
-When live video cuts out, the player tries to reconnect and can switch to another stream for the same channel. You can also try streams manually without leaving the list.
 
 **[Browse the full gallery](./docs/screens.en.md)** for landscape playback, alternate streams, aspect ratio controls and all five icons.
 
