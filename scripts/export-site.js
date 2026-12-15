@@ -11,6 +11,8 @@ const {parseArgs} = require('node:util');
 
 const repo = fs.realpathSync.native(path.join(__dirname, '..'));
 const docs = path.join(repo, 'docs');
+const officialSite = 'https://kk.935999.xyz';
+const releaseRepo = 'https://github.com/aookapp/kankan';
 const sums = 'SHA256SUMS.txt';
 const signer = 'CERTIFICATE-SHA256.txt';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -106,11 +108,17 @@ function certificateHash(apk) {
 }
 
 function releaseInfo(html) {
-    const match = html.match(/\bid="apk" href="(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/download\/v(\d+\.\d+\.\d+)\/(KankanCommunity-\2\.apk))"/);
+    const match = html.match(/\bid="apk" href="(https:\/\/[^\/"\s]+\/releases\/(\d+\.\d+\.\d+)\/(KankanCommunity-\2\.apk))"/);
     const digest = html.match(/v(\d+\.\d+\.\d+) 文件 SHA-256<code>([a-f0-9]{64})<\/code>/);
-    requireValid(match && digest && digest[1] === match[2] && html.includes('>v' + match[2] + '</a>'),
+    requireValid(match && match[1].startsWith(officialSite + '/releases/') && digest && digest[1] === match[2] && html.includes('>v' + match[2] + '</a>') &&
+        html.split('id="apk"').length === 2,
         '下载页的版本、文件名和校验信息不一致');
-    return {link: match[1], version: match[2], name: match[3], hash: digest[2]};
+    const [, primary, version, name] = match;
+    const link = releaseRepo + '/releases/download/v' + version + '/' + name;
+    requireValid(html.includes('id="github-apk" href="' + link + '"') &&
+        html.split('id="github-apk"').length === 2 && html.split('/releases/download/').length === 2,
+        '备用下载必须指向同版本的 GitHub 正式安装包');
+    return {primary, link, version, name, hash: digest[2]};
 }
 
 function readRelease(dir, release) {
@@ -155,7 +163,7 @@ function localLinks(text) {
 function downloadPage(html, release, folder, base, qr) {
     const apk = folder + release.name;
     const latest = release.link.split('/releases/')[0] + '/releases/latest';
-    html = html.replace('href="' + release.link + '"', 'href="' + apk + '" download')
+    html = html.replace('href="' + release.primary + '"', 'href="' + apk + '" download')
         .replace(/<details><summary>微信里点了下载没反应，怎么办？<\/summary>[\s\S]*?<\/details>/,
             base ? '<details><summary>微信里点了下载没反应，怎么办？</summary>\n' +
                 '            <p>在右上角菜单选择「在浏览器中打开」，再点下载。也可以用电脑在本页下载安装包，复制到 U 盘。</p>\n          </details>' : '')
@@ -176,7 +184,8 @@ function downloadPage(html, release, folder, base, qr) {
             '">' + base.slice(8) + '</a> 发给家人，就能打开下载页。</p>\n          <p id="wechat"');
     }
     if (!base) {
-        html = html.replace(/ *<p id="wechat"[^<]*<\/p>\r?\n/, '')
+        html = html.replace(/ *<a class="backup" id="github-apk"[\s\S]*?<\/a>\r?\n/, '')
+            .replace(/ *<p id="wechat"[^<]*<\/p>\r?\n/, '')
             .replaceAll('下载安卓版 APK', '打开安卓安装包')
             .replace('用电脑下载 APK，复制到 U 盘。', '解压整个文件夹，把 releases 目录下的 APK 复制到 U 盘。')
             .replace('用手机浏览器点「打开安卓安装包」，打开下载的文件，按系统提示安装。',
@@ -184,7 +193,8 @@ function downloadPage(html, release, folder, base, qr) {
     }
     requireValid(html.includes('id="apk" href="' + apk + '"') && html.includes('href="' + folder + sums + '"')
         && html.includes('href="' + folder + signer + '"') && !html.includes('/releases/latest') &&
-        !html.includes('/releases/download/') && Boolean(qr) === html.includes('download/qr.png') &&
+        (base ? html.includes('id="github-apk" href="' + release.link + '"') : !html.includes('/releases/download/')) &&
+        Boolean(qr) === html.includes('download/qr.png') &&
         (!qr || html.includes('href="' + base + '" class="address"')), '请检查下载页的链接模板');
     return html;
 }
@@ -242,8 +252,10 @@ function renderSite(options) {
             if (file.endsWith('.html')) {
                 data = runtimeLinks(data, file, Boolean(base));
                 data = metadata(data, canonical, base).replaceAll('href="' + project + '"', 'href="' + sourceLink + '"');
-                for (const [, url] of data.matchAll(/\b(?:src|href|srcset|content)="(https?:\/\/[^"]+)"/g)) {
-                    requireValid(url === sourceLink || (base && url.startsWith(base)), '仅允许本站资源和通用版源码链接');
+                for (const [, attr, url] of data.matchAll(/\b(src|href|srcset|content)="((?:https?:)?\/\/[^"]+)"/gi)) {
+                    const backup = base && file === pages[0] && url === release.link;
+                    requireValid((base && url.startsWith(base)) || (attr === 'href' && (url === sourceLink || backup)),
+                        '外部链接仅限通用版源码和对应的 GitHub 备用安装包');
                 }
             }
             if (file === 'download/site.js' && !options.qr) {

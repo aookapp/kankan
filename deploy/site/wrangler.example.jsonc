@@ -1,0 +1,22 @@
+{
+  "name": "kankantv-download",
+  "compatibility_date": "2025-12-01",
+  "keep_vars": true,
+  "workers_dev": false,
+  "preview_urls": false,
+  "main": "site.mjs",
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./www",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": [
+      "/releases/*",
+      "/family",
+      "/family/",
+      "/family/index.html",
+      "/family/download",
+      "/family/download/*"
+    ]
+  }
+}

@@ -10,15 +10,20 @@ const root = path.join(__dirname, '..');
 const docs = path.join(root, 'docs');
 const page = fs.readFileSync(path.join(docs, 'index.html'), 'utf8');
 const readme = name => fs.readFileSync(path.join(root, name), 'utf8');
+const apk = page.match(/<a [^>]*\bid="apk" href="([^"]+)"/)?.[1];
+const backup = page.match(/<a [^>]*\bid="github-apk" href="([^"]+)"/)?.[1];
 
 test('the public download is the same versioned Community APK as both READMEs', () => {
-    const apk = page.match(/id="apk" href="([^"]+)"/)?.[1];
-    assert.ok(apk, 'the download must work without JavaScript');
-    const release = /^https:\/\/github\.com\/aookapp\/kankan\/releases\/download\/v(\d+\.\d+\.\d+)\/KankanCommunity-\1\.apk$/.exec(apk);
-    assert.ok(release, 'link to the signed public release');
+    assert.ok(apk && backup, 'both APK links must work without JavaScript');
+    const release = /^https:\/\/kk\.935999\.xyz\/releases\/(\d+\.\d+\.\d+)\/(KankanCommunity-\1\.apk)$/.exec(apk);
+    assert.ok(release, 'the primary APK is on the official website');
+    assert.equal(backup, 'https://github.com/aookapp/kankan/releases/download/v' + release[1] + '/' + release[2]);
+    assert.match(page, /id="github-apk"[^>]*>[\s\S]*?GitHub 备用下载\s*<\/a>/);
+    assert.ok(page.indexOf(backup) > page.indexOf(apk) && page.indexOf(backup) < page.indexOf('id="features"'));
     assert.ok(page.includes('>v' + release[1] + '</a>'));
     for (const filename of ['README.md', 'README.en.md']) {
         assert.ok(readme(filename).includes('(' + apk + ')'), filename);
+        assert.ok(readme(filename).includes('(' + backup + ')'), filename);
     }
     assert.match(page, /通用版不内置频道/);
     assert.ok(page.includes('v' + release[1] + ' 文件 SHA-256<code>'));
@@ -51,7 +56,8 @@ test('every in-page link, control and local asset resolves under the project pat
         assert.equal(url.protocol, 'https:');
         if (url.origin !== base.origin) {
             assert.equal(attr, 'href', 'keep runtime assets local');
-            assert.equal(url.host, 'github.com');
+            assert.ok([apk, backup, 'https://github.com/aookapp/kankan/tree/release/community',
+                'https://github.com/aookapp/kankan/releases/latest'].includes(url.href), target);
             continue;
         }
         assert.ok(url.pathname.startsWith(base.pathname), target);
@@ -65,8 +71,7 @@ test('every in-page link, control and local asset resolves under the project pat
 });
 
 test('both language guides keep the primary download on the website and match the fallback APK', () => {
-    const apk = page.match(/id="apk" href="([^"]+)"/)[1];
-    const [,version,filename] = apk.match(/download\/v([\d.]+)\/([^/]+)$/);
+    const [,version,filename] = backup.match(/download\/v([\d.]+)\/([^/]+)$/);
     for (const name of ['README.md','README.en.md']) {
         const md = readme(name);
         const official = md.match(/\]\((https:\/\/[^()\s]+\/releases\/[\d.]+\/[^()\s]+\.apk)\)/g);

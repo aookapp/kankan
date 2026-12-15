@@ -27,7 +27,7 @@ npm run site -- --release ../verified-community --output ../public-site --base-u
 
 5. 审查导出结果后再单独部署。访问首页、公益站、跟练与打印页，实测安装包可下载、断点续传可用，核对文件大小、SHA-256 和签名证书指纹。保留上一个可用版本直至核验完成。若只是制作离线包，省略网址、二维码和平台选项，把整个输出目录一并交付。
 
-网站导出逻辑见[导出工具](../scripts/export-site.js)。独立站的静态资源和下载请求由[站点入口](../deploy/site/public.mjs)及[下载处理](../deploy/site/download.mjs)处理。公益版下载仍受独立开关和服务绑定控制，默认关闭。
+黄色通用版的主按钮直接下载官网文件，下面的“GitHub 备用下载”指向同版本的签名附件。离线包只保留本地 APK。导出逻辑见[导出工具](../scripts/export-site.js)，站点由 [Worker 入口](../deploy/site/public.mjs)分派到[通用版下载](../deploy/site/download.mjs)和[公益版开关](../deploy/site/family.mjs)。
 
 ## 复刻时配置自己的入口
 
@@ -35,11 +35,24 @@ npm run site -- --release ../verified-community --output ../public-site --base-u
 
 ## 公益版下载开关
 
-静态网站和离线包始终不分发公益版。独立站的下载入口由 Worker 控制，单独打开开关不会自动发布安装包。
+在 Cloudflare 控制台打开 **Workers 和 Pages → 承载下载站的 Worker → 设置 → 变量和机密**。按 [Cloudflare 变量说明](https://developers.cloudflare.com/workers/configuration/environment-variables/)设置两个文本变量，保存并部署后生效。更换安装包无需改网页或重新编译应用。
 
-1. 只将经过审核、允许公开的公益版安装包交给专用发布服务。将该服务绑定为 `FAMILY_RELEASE`，由它为 `/approved.apk` 提供 HEAD 和 GET。自用包应保留在独立的受控位置。
-2. 在 Worker 的变量设置中将 `FAMILY_DOWNLOAD_ENABLED` 改成 `true` 并部署。打开公益页，核对按钮和实际下载文件。下载前服务会检查可用性，没有可用文件时保持关闭。
-3. 将该变量设为 `false` 并部署即可关闭。核对网页显示「暂未开放下载」，原下载路径返回 403。已被他人保存的文件无法远程撤回。
+| 变量 | 填写内容 |
+|---|---|
+| `FAMILY_APK_URL` | 允许公开的公益版 APK 的 HTTPS 直链。默认留空 |
+| `FAMILY_DOWNLOAD_ENABLED` | 小写 `true` 开放，`false` 关闭。默认关闭 |
+
+1. **开放**　先核实要发布的文件、来源和签名。填写稳定直链，再将开关改为 `true`。检查 `/family/` 显示“免费下载”，并从固定入口 `/family/download` 下载核对。
+2. **更新**　将地址换成同一签名的新版直链并保存。用户和二维码继续使用原来的入口。
+3. **关闭**　只改回 `false` 即可保留地址。关闭或清空地址后，按钮显示“暂未开放下载”，直接访问固定入口会返回 403。黄色通用版的两个下载渠道不受影响。
+
+地址应指向站点以外的公开主机，使用标准 HTTPS 端口，无需登录。不要填分享预览页、原始订阅、含有凭据的链接或自用包。文件服务应返回 APK 类型或 `application/octet-stream`。支持同源跳转和 GitHub Releases 到官方附件服务的跳转，最多三次。若服务器不支持 HEAD 并返回 405 或 501，会尝试小范围读取。文件不可用或返回普通网页时，下载入口保持关闭。
+
+Worker 不把上游地址写入用户页面，下载时会检查返回类型和 ZIP 文件头。这不替代发布前的签名核验。关闭入口不能撤回已保存的文件，也不能关闭托管方自己的公开直链。GitHub Pages 和离线网页没有这个动态开关。
+
+### 站点部署
+
+普通网页更新应使用 [Wrangler 配置示例](../deploy/site/wrangler.example.jsonc) 中的 `keep_vars: true`。将打包后的 Worker 放在 `site.mjs`，公开静态目录放在同级的 `www/`，复制配置示例为 `wrangler.jsonc` 并核对项目名称。不要在配置文件、发布参数或仓库里写入这两个变量的值，避免覆盖控制台设置或公开下载源。参考 [Cloudflare 的变量保留说明](https://developers.cloudflare.com/workers/wrangler/configuration/#source-of-truth)。
 
 ## 手机网页更新
 

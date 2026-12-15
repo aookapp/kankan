@@ -85,6 +85,13 @@ h1 { font-size: 3rem; font-size: clamp(3rem, 5.2vw, 4.72rem); line-height: 1.17;
 .actions a:active, .switch button:active { transform: scale(.98) }
 .release { margin-top: 1.08rem; color: #344050; font-weight: 550; font-size: .91rem; flex-wrap: wrap }
 .release span::before { content: "·"; margin-left: .65rem; margin-right: .65rem; color: var(--ink); font-weight: bold }
+.backup {
+  display: inline-flex; align-items: center; max-width: 100%; min-height: 44px;
+  font-size: .95rem; line-height: 1.45; font-weight: 650; text-decoration: underline;
+}
+.backup svg { flex-shrink: 0; margin-right: .4rem }
+.backup:hover { color: var(--focus) }
+.pitch .backup ~ .family-invite { margin-top: 0 }
 .pitch #apple, .pitch #wechat { font-size: .98rem; line-height: 1.5 }
 .device-preview { min-width: 0; position: relative; transform: translateY(.8rem) }
 .devices { position: relative; padding: 0 4% 6% 0 }

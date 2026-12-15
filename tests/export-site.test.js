@@ -40,7 +40,10 @@ function checkLinks(site, prefix) {
         if (name.endsWith('.js')) new Script(text);
         if (!name.endsWith('.html')) continue;
         pages++;
-        assert.doesNotMatch(text, /\/releases\/(?:latest|download\/)|\.m3u8?\b|\.xml\b|KankanNode-/i);
+        const withBackup = site.base && name === 'index.html';
+        const other = withBackup ? text.replace('id="github-apk" href="' + release.link + '"', '') : text;
+        assert.doesNotMatch(other, /\/releases\/(?:latest|download\/)|\.m3u8?\b|\.xml\b|KankanNode-/i);
+        if (!withBackup) assert.doesNotMatch(text, /github-apk|GitHub 备用下载/);
         if (prefix !== canonical && !prefix.startsWith(canonical)) assert.ok(!text.includes(canonical));
         const location = new URL(name, prefix);
         for (const [, attr, raw] of text.matchAll(/\b(href|src|srcset|content)="([^"]+)"/g)) {
@@ -53,8 +56,8 @@ function checkLinks(site, prefix) {
             const url = new URL(ref, location);
             if (!url.href.startsWith(prefix)) {
                 assert.equal(attr, 'href');
-                assert.equal(url.href, code, name);
-                links.push(code);
+                assert.ok(url.href === code || (withBackup && url.href === release.link), name + ' → ' + ref);
+                links.push(url.href);
                 continue;
             }
             let file = url.href.slice(prefix.length).split(/[?#]/)[0];
@@ -65,10 +68,16 @@ function checkLinks(site, prefix) {
             assert.ok(targets.has(file), name + ' → ' + file);
         }
     }
-    assert.equal(pages, 4);
-    assert.equal(links.length, 3);
+    assert.equal(pages, files.has('404.html') ? 5 : 4);
+    assert.equal(links.filter(url => url === code).length, 3);
+    assert.equal(links.filter(url => url === release.link).length, site.base ? 1 : 0);
     const main = files.get('index.html');
     assert.ok(main.includes('id="apk" href="' + folder + release.name + '" download'));
+    assert.ok(!main.includes(release.primary));
+    if (site.base) {
+        assert.ok(main.includes('id="github-apk" href="' + release.link + '"'));
+        assert.ok(main.includes('GitHub 备用下载'));
+    }
     assert.ok(main.includes(release.hash));
     assert.ok(main.includes('href="' + folder + 'CERTIFICATE-SHA256.txt"'));
     assert.ok(main.includes('href="' + folder + 'SHA256SUMS.txt"'));
@@ -185,6 +194,24 @@ test('malformed URLs, credentials and mismatched public version metadata fail cl
     assert.throws(() => releaseInfo(home.replace('v' + approved.version + ' 文件', 'v0.0.0 文件')));
 });
 
+test('only the matching official APK may be the hosted backup', () => {
+    const wrong = approved.version + '.1';
+    for (const invalid of [
+        approved.link.replace('github.com', 'mirror.example.org'),
+        approved.link.replace('/aookapp/kankan/', '/example/kankan/'),
+        approved.link.replace('v' + approved.version, 'v' + wrong),
+        approved.link.replace(approved.name, 'KankanCommunity-' + wrong + '.apk'),
+        approved.link.replace(approved.name, 'KankanNode-' + approved.version + '.apk'),
+        approved.link + '?mirror=1', approved.primary, ''
+    ]) {
+        assert.throws(() => releaseInfo(home.replace(approved.link, invalid)), /备用下载/);
+    }
+    assert.throws(() => releaseInfo(home.replace(approved.primary,
+        'https://mirror.example.org/releases/' + approved.version + '/' + approved.name)));
+    assert.throws(() => releaseInfo(home + '<a href="' + approved.link + '">other</a>'), /备用下载/);
+    assert.throws(() => releaseInfo(home.replace('id="github-apk"', 'id="other"')), /备用下载/);
+});
+
 test('invalid release materials, reused destinations and path overlap never publish a folder', t => {
     const temp = workspace(t);
     const release = path.join(temp, 'community');
@@ -233,6 +260,7 @@ test('exported files match the verified Community APK, digest and certificate', 
 
 test('Cloudflare exports have explicit APK headers and a missing page instead of SPA fallback', () => {
     const page = renderSite({'base-url':'https://example.org/', cloudflare:true});
+    checkLinks(page, 'https://example.org/');
     const headers = page.files.get('_headers');
     assert.ok(headers.includes('/' + page.folder + page.release.name + '\n'));
     assert.ok(headers.includes('Content-Disposition: attachment; filename="' + page.release.name + '"'));
