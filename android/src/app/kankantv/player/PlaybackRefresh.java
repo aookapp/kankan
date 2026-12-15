@@ -133,6 +133,10 @@ final class PlaybackRefresh {
             if(a.rendering&&!a.paused&&!a.buffering)a.quiet.stable();
             return;
         }
+        if(!networkChanged&&!manual&&a.failed&&current!=null&&a.automatic){
+            a.refreshChannels();
+            if(a.recoverOpening())return;
+        }
         if(!networkChanged&&!manual&&a.failed&&current!=null&&
                 (match==null || (line>=0&&match.sources.size()==current.sources.size()))){
             if(line>=0){a.channel=match;a.line=line;}

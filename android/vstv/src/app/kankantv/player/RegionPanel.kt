@@ -49,9 +49,12 @@ internal fun RegionPanel(session: PanelSession, route: Route, revision: Int) {
             val online = AppConfig.service(a).isNotEmpty()
             // A background playlist refresh must never lock out a new region choice.
             if (online) entry("自动识别", R.drawable.ic_antenna, checked = automatic, first = true) {
-                if (!Terms.online(a)) { session.close(); Terms.show(a) }
-                else if (Regional.auto(a)) a.chooseArea(Node.region(a), Node.carrier(a))
-                else a.detectArea()
+                if (automatic) a.chooseArea(Node.region(a), Node.carrier(a))
+                else if (!Terms.online(a) && !AppConfig.autoRegion(a)) { session.close(); Terms.show(a) }
+                else {
+                    if (!Terms.online(a)) Terms.enableRegion(a)
+                    a.detectArea()
+                }
             }
             if (online) DividerLine()
             val link = if (automatic) Node.wifi(a) else null

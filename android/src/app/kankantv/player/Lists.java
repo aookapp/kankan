@@ -133,8 +133,20 @@ final class Lists {
     }
 
     private static List<Catalog.Entry> unfiltered(Context c,String id) {
+        return unfiltered(c,id,false);
+    }
+
+    private static List<Catalog.Entry> unfiltered(Context c,String id,boolean playback) {
         try {
-            List<Catalog.Entry> entries=Node.parse(bytes(c,id));
+            byte[] data=bytes(c,id);
+            List<Catalog.Entry> entries;
+            try { entries=Node.parse(data); }
+            catch(IOException invalid) {
+                // A readable national cache can be empty or malformed. Keep the
+                // file for normal refresh and apply all existing filters below.
+                if(!playback||!"cn".equals(id))throw invalid;
+                entries=Node.parse(Node.read(c.getAssets().open("cn.m3u")));
+            }
             String provider=null;
             if("hn".equals(id)){
                 provider=CarrierDirectory.id("41","mobile");
@@ -196,20 +208,20 @@ final class Lists {
                 List<Catalog.Entry> imported=unfiltered(c,importedId(c));
                 if(!imported.isEmpty())return imported;
             }
-            List<Catalog.Entry> national=new ArrayList<>(unfiltered(c,"cn"));
+            List<Catalog.Entry> national=new ArrayList<>(unfiltered(c,"cn",playback));
             for(Iterator<Catalog.Entry> it=national.iterator();it.hasNext();)
                 if(it.next().sourceClass==SourceClass.LOCAL)it.remove();
             return national;
         }
         switch(selected) {
             case "extra": return unfiltered(c,"extra");
-            case "cn": return unfiltered(c,"cn");
+            case "cn": return unfiltered(c,"cn",playback);
             case "hn": return unfiltered(c,"hn");
             case "custom": return local(c,playback);
             default:
                 Map<String,Catalog.Entry> merged=new LinkedHashMap<>();
                 for(Catalog.Entry e:local(c,playback))merged.put(e.id,e);
-                for(Catalog.Entry e:unfiltered(c,"cn")){
+                for(Catalog.Entry e:unfiltered(c,"cn",playback)){
                     Catalog.Entry previous=merged.get(e.id);
                     if(previous==null)merged.put(e.id,e);
                     else if("hn".equals(previous.feed) && previous.operator==null &&

@@ -110,7 +110,7 @@ $assetDir = New-Item -ItemType Directory -Path "$run/assets"
 $withChannels = $false
 if ($Edition -ne 'Community') {
     if (!$ProfileDir -or !(Test-Path -LiteralPath $ProfileDir -PathType Container)) { throw 'Specify -ProfileDir.' }
-    Export-KankanProfile $ProfileDir $assetDir.FullName
+    Export-KankanProfile $ProfileDir $assetDir.FullName -AutoRegion:($Edition -eq 'Personal')
     $profile = Get-Content -LiteralPath "$run/assets/android.json" -Raw | ConvertFrom-Json -AsHashtable
     $withChannels = $profile['playlists'].Count -gt 0
 }
@@ -165,7 +165,7 @@ if (!$JavaTestsOnly) {
     & "$PSScriptRoot/tests/prepare-fixtures.ps1" -OutputDir "$run/fixtures"
     Copy-Item -LiteralPath "$run/fixtures/hn.m3u", "$run/fixtures/cn.m3u" -Destination $assetDir.FullName
     @{subscriptionBase='https://cdn.example.org'; serviceBase='https://node.example.org'
-        serviceLocation='测试地区'; regionalDirectory=$true; minRoutes=30} |
+        serviceLocation='测试地区'; regionalDirectory=$true; autoRegion=$true; minRoutes=30} |
         ConvertTo-Json -Compress | Set-Content "$run/assets/android.json" -Encoding utf8NoBOM
     $media = Initialize-PlayerDependencies $cache $run
     $link += @('-A', $assetDir.FullName, '--extra-packages', ($media.Packages -join ':'))

@@ -30,6 +30,7 @@ public class LegacyStartupTest {
         int plays, work;
         @Override boolean networkAvailable(){return true;}
         @Override void regionTask(Runnable task){work++;}
+        @Override void regionLookupTask(Runnable task){work++;}
         @Override void readGuide(boolean online,boolean silent){if(online)work++;else super.readGuide(false,silent);}
         @Override LiveSession createEngine(LiveEngine.Listener e){
             return new LiveSession(){
@@ -60,13 +61,13 @@ public class LegacyStartupTest {
     }
     private static void assertIdle(Offline a){
         assertFalse(Terms.ready(a));
+        assertFalse(Terms.online(a));assertNoReports(a);
         assertFalse(a.canView());
         assertFalse(a.rendering);
         assertEquals(0,a.work);
         assertEquals(0,a.plays);
     }
     private static void assertNoReports(Offline a){
-        assertFalse(Terms.online(a));
         assertFalse(a.prefs().getBoolean("httpConsent",false));
         assertFalse(a.prefs().getBoolean("communityAuto",false));
         assertFalse(ReportSync.enabled(a));
@@ -244,6 +245,9 @@ public class LegacyStartupTest {
         boolean community="Community".equalsIgnoreCase(System.getenv("KANKAN_BUILD_EDITION"));
         java.util.List<String> assets=Arrays.asList(c.getAssets().list(""));
         assertTrue(assets.containsAll(Arrays.asList("LICENSE-VSTV.txt","LICENSE-2.0.txt","NOTICE.txt")));
+        boolean autoRegion=AppConfig.autoRegion(c);
+        if(community)assertFalse(autoRegion);
+        if(personal)assertTrue(autoRegion);
         boolean updater=!AppConfig.updateBase(c).isEmpty();
         android.content.pm.PackageInfo info=c.getPackageManager().getPackageInfo(c.getPackageName(),PackageManager.GET_PERMISSIONS);
         boolean installer=info.requestedPermissions!=null && Arrays.asList(info.requestedPermissions).contains(
@@ -370,8 +374,17 @@ public class LegacyStartupTest {
 
         ActivityController<Offline> phone=Robolectric.buildActivity(Offline.class).setup();
         a=phone.get();assertFalse(a.tv);assertIdle(a);
-        choose("同意，仅播放");
-        assertTrue(Terms.ready(a));assertFalse(Terms.testing(a));assertNoReports(a);
+        a.updates.setAutomatic(false);
+        choose(autoRegion?"同意并看电视":"同意，仅播放");
+        assertTrue(Terms.ready(a));
+        assertEquals(autoRegion,Terms.testing(a));
+        assertEquals(autoRegion,Terms.online(a));
+        if(autoRegion){
+            assertTrue(Regional.auto(a));
+            assertTrue(ReportSync.enabled(a));
+            assertEquals(0,AutoReports.pending(a));
+            if(a.openingCatalog)a.finishOpening(true);
+        }else assertNoReports(a);
         if(community){
             assertNotNull(a.chooser);assertTrue(a.chooser.isShowing());
             assertTrue(a.chooser instanceof VsPanel.Sheet);
@@ -391,9 +404,23 @@ public class LegacyStartupTest {
         RuntimeEnvironment.setQualifiers("zh-rCN-w960dp-h540dp-land-television-mdpi");
         ActivityController<Offline> tv=Robolectric.buildActivity(Offline.class).setup();
         a=tv.get();assertTrue(a.tv);assertIdle(a);
-        choose(AppConfig.service(a).isEmpty()?"同意并开启本机测速":"仅本机测速");
-        assertTrue(Terms.testing(a));assertNoReports(a);assertTrue(a.rendering);
+        a.updates.setAutomatic(false);
+        choose(autoRegion?"同意并看电视":AppConfig.service(a).isEmpty()?"同意并开启本机测速":"仅本机测速");
+        assertTrue(Terms.testing(a));
+        assertEquals(autoRegion,Terms.online(a));
+        if(autoRegion){
+            assertTrue(ReportSync.enabled(a));
+            assertEquals(0,AutoReports.pending(a));
+            if(a.openingCatalog)a.finishOpening(true);
+        }else assertNoReports(a);
+        assertTrue(a.rendering);
         assertEquals(1,a.plays);assertNull(a.chooser);
+        if(autoRegion){
+            // An explicit manual choice and a disabled report switch survive a warm launch.
+            a.setCommunity(false);
+            assertTrue(a.chooseArea("41","telecom"));
+            assertFalse(Regional.auto(a));assertNoReports(a);
+        }
         a.step(1);
         String station=a.channel.id;
         assertEquals(2,a.plays);
@@ -402,6 +429,12 @@ public class LegacyStartupTest {
         tv.restart().start().resume().visible();
         assertTrue(a.rendering);assertNull(a.chooser);assertEquals(3,a.plays);
         assertEquals(station,a.channel.id);
+        if(autoRegion){
+            assertFalse(Regional.auto(a));
+            assertEquals("41",Node.region(a));
+            assertEquals("telecom",Node.carrier(a));
+            assertNoReports(a);
+        }
         tv.pause().stop().destroy();
         System.out.println("API "+Build.VERSION.SDK_INT+" phone, TV, consent, cached restart passed");
     }

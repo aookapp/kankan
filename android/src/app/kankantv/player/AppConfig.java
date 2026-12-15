@@ -16,7 +16,7 @@ final class AppConfig {
     private final String subscriptionBase,updateBase,serviceBase,serviceLocation,initialPlaylist,consentScope,project;
     private final Set<String> hosts=new HashSet<>();
     private final int minimum;
-    private final boolean directory,bundledGuide,onlineGuide,national,local,officialBlocklist,regionalQuality;
+    private final boolean directory,autoRegion,bundledGuide,onlineGuide,national,local,officialBlocklist,regionalQuality;
 
     private AppConfig(JSONObject settings){
         project=ProjectPage.address(settings.optString("projectRepository",""));
@@ -41,6 +41,8 @@ final class AppConfig {
         officialBlocklist=Boolean.TRUE.equals(settings.opt("officialBlocklist"));
         regionalQuality=!serviceBase.isEmpty() && Boolean.TRUE.equals(settings.opt("regionalQuality"));
         directory=settings.optBoolean("regionalDirectory",false);
+        autoRegion=directory && national && !subscriptionBase.isEmpty() && !serviceBase.isEmpty()
+                && Boolean.TRUE.equals(settings.opt("autoRegion"));
         minimum=Math.max(1,Math.min(102,settings.optInt("minRoutes",1)));
         if(!subscriptionBase.isEmpty())hosts.add(URI.create(subscriptionBase).getRawAuthority());
         JSONArray extra=settings.optJSONArray("regionHosts");
@@ -86,6 +88,7 @@ final class AppConfig {
     static boolean onlineGuide(Context c){return get(c).onlineGuide;}
     static boolean officialBlocklist(Context c){return get(c).officialBlocklist;}
     static boolean hasList(Context c,String id){return "cn".equals(id)?get(c).national:"hn".equals(id)&&get(c).local;}
+    static boolean autoRegion(Context c){return get(c).autoRegion;}
     static boolean directory(Context c){return subscriptions(c)&&get(c).directory;}
     static String asset(Context c,String name)throws IOException{
         if(!subscriptions(c)||!(name.equals("cn.m3u")||name.equals("hn.m3u")||

@@ -1,5 +1,5 @@
 # Prepare a new, allow-listed asset directory for this invocation only.
-function Export-KankanProfile([string]$Directory, [string]$Assets) {
+function Export-KankanProfile([string]$Directory, [string]$Assets, [switch]$AutoRegion) {
     $settings = @{}
     $source = Join-Path $Directory 'android.json'
     if (Test-Path -LiteralPath $source -PathType Leaf) {
@@ -121,6 +121,9 @@ function Export-KankanProfile([string]$Directory, [string]$Assets) {
         $lists = $active
     } elseif (!$lists.Count -and $clean['subscriptionBase']) { $lists = @('cn','hn') }
     $clean['playlists'] = @($lists | Sort-Object -Unique)
+    if ($AutoRegion -and $clean['regionalDirectory'] -and $clean['serviceBase'] -and $lists -contains 'cn') {
+        $clean['autoRegion'] = $true
+    }
     if ($settings.Contains('onlineGuide') -and $settings['onlineGuide'] -isnot [bool]) {
         throw 'onlineGuide must be a boolean.'
     }

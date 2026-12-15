@@ -73,6 +73,9 @@ public class LiveActivity extends Activity {
     private int tuneIntent,undoIntent;
     private final Runnable expireHide=()->{clearUndo();if(chooser!=null)render();};
     int fallback;
+    private final Set<String> openingLines=new HashSet<>();
+    private boolean openingExhausted;
+    private int openingIntent;
     String number="", message="正在打开直播";
     final Runnable tuneNumber=this::confirmNumber;
     final Runnable hideBadgeTask=()->hideBadge();
@@ -190,7 +193,7 @@ public class LiveActivity extends Activity {
         if(foreground)return;
         foreground=true;
         watchForUpright();
-        if(autoOpen() && Terms.ready(this))startViewing();
+        if(autoOpen() && Terms.ready(this) && !Terms.reviewRegion(this))startViewing();
         else if(autoOpen())Terms.show(this);
     }
     boolean autoOpen(){return true;}
@@ -252,11 +255,11 @@ public class LiveActivity extends Activity {
         if(!openingExpired&&ready==null)return;
         if(firstCatalogSync)prefs().edit().putBoolean("catalog.opened",true).apply();
         cancelOpening();
-        if(ready==null)openLast(false);
+        if(ready==null)openLast(true);
         else {keepLastStation=false;startChannel(ready,true);}
     }
-    void openLast(){openLast(true);}
-    private void openLast(boolean autoFallback){
+    void openLast(){openLast(false);}
+    private void openLast(boolean temporary){
         if(!canView()||openingCatalog)return;
         keepLastStation=false;
         refreshChannels();
@@ -271,8 +274,9 @@ public class LiveActivity extends Activity {
         Channel first=PlaybackRefresh.find(shown,id);
         if(first==null)first=shown.get(0);
         keepLastStation=!id.isEmpty()&&!first.matchesId(id)&&Regional.auto(this)&&"all".equals(Node.profile(this))
-                && (!autoFallback || !Regional.active(this,Node.wifi(this)));
-        startChannel(first,autoFallback);
+                && (temporary || !Regional.active(this,Node.wifi(this)));
+        // A region timeout limits the wait, not the player's ability to recover.
+        startChannel(first,!temporary || AppConfig.autoRegion(this));
     }
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
@@ -788,8 +792,71 @@ public class LiveActivity extends Activity {
         catalog.tuned();
         clearNumber();
         automatic=auto;fallback=0;
+        openingExhausted=false;openingLines.clear();openingIntent=tuneIntent;
         channel=ChannelGuide.ranked(this,item);attempts=0;
         playLine(0);announceStation();
+    }
+    private boolean automaticStart(){
+        return automatic && openingIntent==tuneIntent && !paused && !waiting && number.isEmpty()
+                && AppConfig.autoRegion(this) && channel!=null && !channel.personal;
+    }
+    // A failed local station can have only local neighbours. Prefer a separate
+    // national source before trying another provider-specific station.
+    private boolean nextOpeningStation(){
+        if(!automaticStart() || fallback>=2 || shown.isEmpty())return false;
+        int at=PlaybackRefresh.index(shown,channel.id);
+        Channel other=null;
+        for(int i=1;i<=shown.size();i++){
+            Channel next=shown.get((at+i)%shown.size());
+            if(next.personal || next.matchesId(channel.id))continue;
+            for(Catalog.Entry e:next.sources){
+                if(openingLines.contains(e.id))continue;
+                if(other==null)other=next;
+                if(e.sourceClass==Catalog.SourceClass.NATIONAL)return tryOpeningStation(next,true);
+            }
+        }
+        return other!=null && tryOpeningStation(other,false);
+    }
+    private boolean tryOpeningStation(Channel item,boolean national){
+        Channel ranked=ChannelGuide.ranked(this,item);
+        for(int i=0;i<ranked.sources.size();i++){
+            Catalog.Entry e=ranked.sources.get(i);
+            if(openingLines.contains(e.id) || (national && e.sourceClass!=Catalog.SourceClass.NATIONAL))continue;
+            channel=ranked;fallback++;attempts=0;playLine(i);
+            return true;
+        }
+        return false;
+    }
+    // Only after a failed cold tune, accept one late rescue from the new list.
+    // Neither a same-size replacement nor a new local channel requires a key press.
+    boolean recoverOpening(){
+        if(!openingExhausted || !automaticStart())return false;
+        // Consume the refresh even if there is nothing new. Never reopen dead
+        // lines simply because a catalogue changed length or order.
+        if(!failed || session!=null || chooser!=null || !networkAvailable() || shown.isEmpty())return true;
+        Channel next=PlaybackRefresh.find(shown,channel.id);
+        int index=next==null?-1:ChannelGuide.bestRemaining(this,next,openingLines);
+        if(index<0){
+            for(Channel candidate:shown){
+                if(candidate.personal)continue;
+                boolean local=false;
+                for(Catalog.Entry e:candidate.sources){
+                    if((e.operator!=null || "hn".equals(e.feed))&&!openingLines.contains(e.id)){
+                        local=true;break;
+                    }
+                }
+                if(!local)continue;
+                next=candidate;
+                index=ChannelGuide.bestRemaining(this,next,openingLines);
+                if(index>=0)break;
+            }
+        }
+        if(index<0 || next==null)return true;
+        openingExhausted=false;automatic=false;
+        attemptedLines.clear();attemptedLines.addAll(openingLines);
+        channel=next;attempts=1;
+        playLine(index);
+        return true;
     }
     boolean stillPlaying(Channel item){
         if(channel==null||!item.id.equals(channel.id)||session==null||!rendering||
@@ -1120,6 +1187,7 @@ public class LiveActivity extends Activity {
         if(switchOutput==null){
             if(attempts==0)attemptedLines.clear();
             attemptedLines.add(activeSource.id);
+            if(automatic)openingLines.add(activeSource.id);
             attempts++;
             announceLine(activeSource);
         }
@@ -1248,19 +1316,26 @@ public class LiveActivity extends Activity {
                         if(!measured && !(decoderFailed && decode.retried())
                                 && fallbackDisplay(activeStation,activeSource,reason,recovering))return;
                         if(recovery.interrupted(reason,activeSource,measured))return;
-                        if((recovering&&!measured)||LiveEngine.AUDIO_INTERRUPTED.equals(reason)||LiveEngine.FINISHED.equals(reason)){
+                        if((recovering&&!measured)||LiveEngine.AUDIO_INTERRUPTED.equals(reason)
+                                ||(LiveEngine.FINISHED.equals(reason)&&(measured||!automaticStart()))){
                             fail(reason);return;
                         }
                         if(!decoderFailed && Terms.testing(LiveActivity.this))ChannelGuide.failed(LiveActivity.this,activeSource);
                         catalog.flush();
                         if(run!=generation)return;
                         Channel latest=PlaybackRefresh.find(all,channel.id);
-                        if(latest==null){fail("该频道已移除，请另选频道");return;}
-                        int nextLine=ChannelGuide.bestRemaining(LiveActivity.this,latest,attemptedLines);
+                        if(latest==null&&!automaticStart()){fail("该频道已移除，请另选频道");return;}
+                        int nextLine=latest==null?-1:ChannelGuide.bestRemaining(LiveActivity.this,latest,
+                                automaticStart()?openingLines:attemptedLines);
                         if(nextLine>=0){
                             channel=latest;
                             playLine(nextLine);
-                        }else if(automatic && fallback<Math.min(2,shown.size()-1)){
+                        }else if(automaticStart()){
+                            if(!nextOpeningStation()){
+                                openingExhausted=true;
+                                fail(reason);
+                            }
+                        }else if(automatic && number.isEmpty() && fallback<Math.min(2,shown.size()-1)){
                             fallback++;
                             int next=(PlaybackRefresh.index(shown,channel.id)+1)%shown.size();
                             channel=ChannelGuide.ranked(LiveActivity.this,shown.get(next));

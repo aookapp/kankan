@@ -91,8 +91,10 @@ final class Regional {
         SharedPreferences p=Node.prefs(c);
         // Resolve pre-profile lists before choosing the default for a new installation.
         if(!p.contains("profile"))Lists.migrate(c);
-        return Terms.online(c)&&p.getBoolean(AUTO,!p.getBoolean("located",false) &&
-            !p.contains("region") && !p.contains("source"));
+        boolean unset=!p.contains("region") ||
+                (AppConfig.autoRegion(c) && "00".equals(Node.region(c)) && "all".equals(Node.profile(c)));
+        return Terms.online(c)&&p.getBoolean(AUTO,!p.getBoolean("located",false) && unset
+                && !p.contains("source") && !p.contains("pinned.import"));
     }
     static boolean migu(Context c){return Node.prefs(c).getBoolean(MIGU,false);}
     static boolean active(Context c, Network network){

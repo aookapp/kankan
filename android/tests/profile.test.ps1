@@ -27,6 +27,7 @@ foreach ($name in 'sources.json','store.pass','input.key','regions.json','unrela
     serviceLocation='测试区域'
     onlineGuide=$false
     privateSetting='EXAMPLE_ONLY'
+    autoRegion=$true
 } | ConvertTo-Json | Set-Content -LiteralPath "$inputPath/android.json"
 Export-KankanProfile $inputPath $assets
 $names = (Get-ChildItem -LiteralPath $assets -File).Name | Sort-Object
@@ -34,6 +35,17 @@ if (($names -join ',') -ne 'android.json,cn.m3u,epg.xml') {throw 'Incorrect inpu
 $json = Get-Content -LiteralPath "$assets/android.json" -Raw
 if ($json.Contains('EXAMPLE_ONLY')) {throw 'Private profile settings were copied'}
 $settings=$json | ConvertFrom-Json
+if ('autoRegion' -in $settings.PSObject.Properties.Name) { throw 'An input file must not change the first-run flow.' }
+$personal=New-Item -ItemType Directory -Path "$root/personal"
+Export-KankanProfile $inputPath $personal.FullName -AutoRegion
+$bundled=Get-Content -LiteralPath "$root/personal/android.json" -Raw | ConvertFrom-Json -AsHashtable
+if ($bundled['autoRegion'] -ne $true) { throw 'Bundled region matching missing' }
+$offline=New-Item -ItemType Directory -Path "$root/offline"
+$localOnly=New-Item -ItemType Directory -Path "$root/localOnly"
+Copy-Item -LiteralPath "$inputPath/cn.m3u" -Destination $offline.FullName
+Export-KankanProfile $offline.FullName $localOnly.FullName -AutoRegion
+$noServer=Get-Content -LiteralPath "$root/localOnly/android.json" -Raw | ConvertFrom-Json -AsHashtable
+if ($noServer.Contains('autoRegion')) { throw 'Offline builds must not request regional matching' }
 if ($settings.projectRepository -ne 'example/player' -or $settings.subscriptionBase -ne 'https://example.org' -or $settings.onlineGuide -or
     !$settings.bundledGuide -or $settings.playlists.Count -ne 1 -or $settings.regionHosts.Count -ne 1) {
     throw 'Unexpected normalized profile'

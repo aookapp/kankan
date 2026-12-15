@@ -9,10 +9,11 @@ import android.view.Gravity;
 import android.widget.*;
 import java.lang.ref.WeakReference;
 
-/** Consent is versioned and local. Accepting the terms alone never enables reports. */
+/** The bundled edition discloses network matching and quality reports on its single start action. */
 final class Terms {
     static final int VERSION=1;
     static final String SCOPE="terms.scope", REVIEW="terms.version", TEST="terms.measure", GEO="terms.geo";
+    private static final String REGION_REVIEW="terms.regionReviewed";
     private static WeakReference<AlertDialog> shown=new WeakReference<>(null);
     private Terms(){}
 
@@ -24,12 +25,27 @@ final class Terms {
     static boolean online(Context c){
         return ready(c)&&!AppConfig.service(c).isEmpty()&&Node.prefs(c).getBoolean(GEO,false);
     }
+    // On older builds the IP box was off even when the viewer pressed the main button.
+    // Keep manual regions, explicit switches and imported lists. A prior unchecked
+    // box is not an agreement: explain the new default once, before the first lookup.
+    static boolean reviewRegion(Context c){
+        if(!AppConfig.autoRegion(c)||!ready(c)||online(c))return false;
+        SharedPreferences p=Node.prefs(c);
+        return !p.contains(REGION_REVIEW) && !p.contains(Regional.AUTO) && !p.getBoolean("located",false)
+                && "00".equals(Node.region(c)) && !p.contains("source") && !p.contains("pinned.import")
+                && "all".equals(Node.profile(c));
+    }
+    static void enableRegion(Context c){
+        if(ready(c) && AppConfig.autoRegion(c))
+            Node.prefs(c).edit().putBoolean(GEO,true).putBoolean(REGION_REVIEW,true).apply();
+    }
     static void choose(Context c, boolean testing,boolean identify){
         SharedPreferences p=Node.prefs(c);
         boolean reset=!ready(c);
         boolean geo=identify&&!AppConfig.service(c).isEmpty();
         SharedPreferences.Editor edit=p.edit().putInt(REVIEW,VERSION).putString(SCOPE,AppConfig.consentScope(c))
             .putBoolean(TEST,testing).putBoolean(GEO,geo);
+        if(AppConfig.autoRegion(c))edit.putBoolean(REGION_REVIEW,true);
         if(!geo){
             Regional.invalidate();
             if(p.getBoolean(Regional.AUTO,false)){
@@ -89,7 +105,9 @@ final class Terms {
         AlertDialog previous=shown.get();
         if(previous!=null && previous.isShowing() && previous.getOwnerActivity()==a)return;
         if(a.isDestroyed()||a.isFinishing())return;
-        boolean first=!ready(a);
+        boolean first=!ready(a)||reviewRegion(a);
+        boolean automatic=AppConfig.autoRegion(a);
+        boolean simpleStart=first&&automatic;
         // Keep choices reachable even on a short TV. Only the explanatory text scrolls.
         LinearLayout body=new LinearLayout(a);body.setOrientation(LinearLayout.VERTICAL);
         int pad=dp(a,18);
@@ -107,36 +125,52 @@ final class Terms {
         LinearLayout details=new LinearLayout(a);details.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(details,-1,-2);
         body.addView(scroll,new LinearLayout.LayoutParams(-1,-2,1f));
-        TextView copy=new TextView(a);copy.setText(text(a));copy.setTextSize(a.simple?17:15);
+        String notice=simpleStart
+            ? "永久免费，无需购买或激活。\n\n按网络 IP 自动匹配本地频道。"
+              +"自动测速并共享线路检测结果，参与质量评估。"
+            : text(a);
+        TextView copy=new TextView(a);copy.setText(notice);copy.setTextSize(a.simple?17:15);
         copy.setTextColor(PlayerStyle.PEARL);copy.setPadding(0,dp(a,4),0,dp(a,6));copy.setLineSpacing(dp(a,1),1f);
         details.addView(copy,-1,-2);
         Switch geo=new Switch(a);
-        if(!AppConfig.service(a).isEmpty()){
+        if(!automatic&&!AppConfig.service(a).isEmpty()){
             geo.setText("按网络 IP 识别地区");
             geo.setChecked(online(a));geo.setTextSize(a.simple?17:15);geo.setFocusable(true);
             PlayerStyle.switchStyle(geo);
             details.addView(geo,-1,-2);
         }
-        boolean offer=first && !AppConfig.service(a).isEmpty();
+        boolean offer=first && !automatic && !AppConfig.service(a).isEmpty();
         int size=a.simple?18:15;
         Button share=PlayerStyle.button(a,"同意并自动共享",!a.tv,false,size);
-        Button yes=PlayerStyle.button(a,offer?"仅本机测速":"同意并开启本机测速",!offer&&!a.tv,false,size);
+        Button yes=PlayerStyle.button(a,simpleStart?"同意并看电视":offer?"仅本机测速":"同意并开启本机测速",
+                !offer&&!a.tv,false,size);
         Button basic=PlayerStyle.button(a,"同意，仅播放",false,false,size);
         LinearLayout actions=new Choices(a);
         actions.setPadding(0,dp(a,8),0,0);
         // A single explicit choice starts sharing. A local-only choice never submits reports.
         if(offer)actions.addView(share,-1,-2);
-        actions.addView(yes,-1,-2);actions.addView(basic,-1,-2);
-        basic.setNextFocusRightId(exit.getId());
-        exit.setNextFocusLeftId(basic.getId());
+        actions.addView(yes,-1,-2);
+        if(!simpleStart)actions.addView(basic,-1,-2);
+        Button last=simpleStart?yes:basic;
+        last.setNextFocusRightId(exit.getId());
+        exit.setNextFocusLeftId(last.getId());
         body.addView(actions,-1,-2);
         AlertDialog dialog=new AlertDialog.Builder(a).setView(body).setCancelable(!first).create();
         dialog.setOwnerActivity(a);
         View.OnClickListener accept=v->{
-            if(!a.foreground||a.isFinishing())return;
-            boolean newGeo=geo.isChecked()&&!online(a);
-            boolean revokeGeo=!geo.isChecked()&&Regional.auto(a);
-            choose(a,v==yes||v==share,geo.isChecked());
+            if(!a.foreground||a.isFinishing()||!dialog.isShowing())return;
+            if(simpleStart){
+                choose(a,true,true);
+                ReportSync.setEnabled(a,true);
+                if(Regional.auto(a))Node.prefs(a).edit().putBoolean(Regional.AUTO,true).apply();
+                dialog.dismiss();
+                a.startViewing();
+                return;
+            }
+            boolean identify=automatic?online(a):geo.isChecked();
+            boolean newGeo=identify&&!online(a);
+            boolean revokeGeo=!identify&&Regional.auto(a);
+            choose(a,v==yes||v==share,identify);
             if(offer && v==share)ReportSync.setEnabled(a,true);
             dialog.dismiss();
             if(first)a.startViewing();

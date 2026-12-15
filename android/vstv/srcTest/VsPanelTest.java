@@ -74,7 +74,8 @@ public class VsPanelTest {
         org.robolectric.util.ReflectionHelpers.setStaticField(AppConfig.class,"loaded",null);
     }
     void setup(String config) throws Exception { setup(config,false); }
-    void setup(String config,boolean reuseFixture) throws Exception {
+    void setup(String config,boolean reuseFixture) throws Exception { setup(config,reuseFixture,false); }
+    private void setup(String config,boolean reuseFixture,boolean autoRegion) throws Exception {
         RuntimeEnvironment.setQualifiers("zh-rCN-"+config+"-mdpi");
         org.robolectric.shadows.ShadowChoreographer.setPaused(true);
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
@@ -84,7 +85,7 @@ public class VsPanelTest {
         if(!reuseFixture)app.getSharedPreferences(StationNumbers.PREFS,0).edit().clear().commit();
         // Render every optional menu with fake services, without depending on any publisher.
         org.json.JSONObject offline=new org.json.JSONObject()
-            .put("subscriptionBase","https://cdn.example.org").put("regionalDirectory",true)
+            .put("subscriptionBase","https://cdn.example.org").put("regionalDirectory",true).put("autoRegion",autoRegion)
             .put("serviceBase","https://node.example.org").put("serviceLocation","测试地区")
             .put("updateBase","https://updates.example.org")
             .put("officialBlocklist",true).put("projectRepository","example/player");
@@ -331,6 +332,7 @@ public class VsPanelTest {
             try{
                 if(display.startsWith("w320"))RuntimeEnvironment.setFontScale(1.5f);
                 setup(display);
+                a.updates.setAutomatic(false);
                 a.prefs().edit().remove(Terms.REVIEW).remove("communityAuto").commit();
                 assertFalse(ReportSync.enabled(a));
                 Terms.show(a);waitMs(128);
@@ -367,6 +369,88 @@ public class VsPanelTest {
                 assertEquals(0,AutoReports.pending(a));
                 a.setCommunity(false);assertFalse(ReportSync.enabled(a));
             }finally{if(controller!=null)teardown();RuntimeEnvironment.setFontScale(1f);}
+        }
+    }
+
+    private static void firstActions(View root,List<Button> controls){
+        if(root.getVisibility()!=View.VISIBLE)return;
+        if(root instanceof Button)controls.add((Button)root);
+        if(root instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)root;
+            for(int i=0;i<group.getChildCount();i++)firstActions(group.getChildAt(i),controls);
+        }
+    }
+
+    @Test public void oneButtonStartsLocalSelectionAndNewQualitySharing() throws Exception {
+        for(String display:new String[]{"w360dp-h800dp-port","w800dp-h360dp-land",
+                "w320dp-h568dp-port","w960dp-h540dp-land-television"}){
+            try{
+                if(display.startsWith("w320"))RuntimeEnvironment.setFontScale(1.5f);
+                setup(display,false,true);
+                assertTrue(AppConfig.autoRegion(a));
+                a.updates.setAutomatic(false);
+                android.content.SharedPreferences.Editor fresh=a.prefs().edit()
+                    .remove(Terms.REVIEW).remove(Terms.SCOPE).remove(Terms.GEO).remove(Terms.TEST)
+                    .remove(Regional.AUTO).remove("region").remove("carrier").remove("located")
+                    .remove("source").remove("pinned.import").remove("lastStation")
+                    .remove("quietChecks").putString("profile","all");
+                ReportSync.revoke(fresh);
+                fresh.commit();
+                Regional.invalidate();
+                attachRegionWifi();
+                Terms.show(a);waitMs(128);
+                Dialog dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+                assertNotNull(dialog);assertTrue(dialog.isShowing());
+                View root=dialog.getWindow().getDecorView();
+                int width=Math.min(532,w-24);
+                root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(h-24,View.MeasureSpec.AT_MOST));
+                root.layout(0,0,width,root.getMeasuredHeight());
+                List<Button> controls=new ArrayList<>();
+                firstActions(root,controls);
+                assertEquals("Only the exit and primary actions",2,controls.size());
+                Button accept=null;
+                for(Button b:controls){
+                    assertFalse(b instanceof Switch);
+                    if("同意并看电视".contentEquals(b.getText()))accept=b;
+                    else assertEquals("退出",b.getText().toString());
+                    int[] xy=new int[2];b.getLocationInWindow(xy);
+                    assertTrue(b.getHeight()>=48&&xy[1]>=0&&xy[1]+b.getHeight()<=root.getHeight());
+                    assertTrue(xy[0]>=0&&xy[0]+b.getWidth()<=width);
+                    assertEquals(1,b.getLineCount());
+                    assertEquals(0,b.getLayout().getEllipsisCount(0));
+                }
+                assertNotNull(accept);
+                if(a.tv)assertTrue("Confirm should start viewing, not exit",accept.hasFocus());
+                for(String notice:new String[]{"网络 IP","质量评估"}){
+                    ArrayList<View> hits=new ArrayList<>();
+                    root.findViewsWithText(hits,notice,View.FIND_VIEWS_WITH_TEXT);
+                    assertFalse(notice,hits.isEmpty());
+                }
+                String layout=a.tv?"tv":w==320?"small":w>h?"land":"phone";
+                Bitmap frame=Bitmap.createBitmap(width,root.getHeight(),Bitmap.Config.ARGB_8888);
+                root.draw(new Canvas(frame));
+                File file=new File(System.getProperty("java.io.tmpdir"),
+                    layout+"-auto-first-choice"+(android.os.Build.VERSION.SDK_INT>=35?"-api35":"")+".png");
+                try(FileOutputStream out=new FileOutputStream(file)){assertTrue(frame.compress(Bitmap.CompressFormat.PNG,100,out));}
+                finally{frame.recycle();}
+                assertFalse(Terms.ready(a));
+                assertFalse(Terms.online(a));
+                assertFalse(ReportSync.enabled(a));
+                assertTrue(a.lookups.isEmpty());
+                assertTrue(accept.performClick());
+                assertFalse(dialog.isShowing());
+                assertTrue(Terms.ready(a));assertTrue(Terms.testing(a));
+                assertTrue(Terms.online(a));assertTrue(Regional.auto(a));
+                assertTrue(ReportSync.enabled(a));assertTrue(a.prefs().getBoolean("quietChecks",false));
+                assertEquals(0,AutoReports.pending(a));
+                assertEquals(1,a.lookups.size());
+                a.setCommunity(false);
+                assertFalse(ReportSync.enabled(a));
+            }finally{
+                if(controller!=null)teardown();
+                Regional.invalidate();RuntimeEnvironment.setFontScale(1f);
+            }
         }
     }
 
@@ -1628,7 +1712,7 @@ public class VsPanelTest {
 
     private void changeRegionWhileUpdating(String display) throws Exception {
         try {
-            setup(display);
+            setup(display,false,true);
             Regional.invalidate();
             android.net.Network network=attachRegionWifi();
             assertTrue(Terms.online(a));
@@ -1709,19 +1793,28 @@ public class VsPanelTest {
             assertSame(playing,a.session);
             assertEquals(tunes,a.tunes);
 
-            // The toggle is not permission to identify the network without consent.
+            // A returning viewer may have declined IP detection in a previous release.
             a.areas.cancel();
-            Terms.choose(a,true,false);
+            Terms.choose(a,false,false);
+            assertTrue(a.chooseArea("41","telecom"));
             a.render();settle();
+            assertFalse(Terms.online(a));
+            assertFalse(Regional.auto(a));
+            assertFalse(Terms.testing(a));
+            assertFalse(ReportSync.enabled(a));
             regionChoice("自动识别");
-            Dialog terms=org.robolectric.shadows.ShadowDialog.getLatestDialog();
-            assertNotNull(terms);assertNotSame(sheet,terms);
-            try {
-                assertTrue(terms.isShowing());
-                assertFalse(Terms.online(a));
-                assertFalse(Regional.auto(a));
-                assertTrue(a.lookups.isEmpty());
-            } finally { terms.dismiss(); }
+            screen(Page.REGION);
+            assertSame(sheet,a.chooser);
+            assertTrue(Terms.online(a));
+            assertTrue(Regional.auto(a));
+            assertTrue(a.areaResolving);
+            assertEquals(1,a.lookups.size());
+            a.areaAnswer=new Regional.Area("41","mobile");
+            a.lookups.remove().run();settle();
+            assertEquals("mobile",Node.carrier(a));
+            assertFalse(Terms.testing(a));
+            assertFalse(ReportSync.enabled(a));
+            assertEquals(0,AutoReports.pending(a));
         } finally {
             teardown();
             Regional.invalidate();
@@ -1746,6 +1839,22 @@ public class VsPanelTest {
         assertFalse(a.prefs().contains("home"));
         assertEquals(1,a.tunes);
         Regional.invalidate();
+
+        // Other builds retain the original separate IP authorization dialog.
+        assertFalse(AppConfig.autoRegion(a));
+        a.areas.cancel();
+        Terms.choose(a,true,false);
+        a.render();settle();
+        Dialog sheet=a.chooser;
+        regionChoice("自动识别");
+        Dialog terms=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(terms);assertNotSame(sheet,terms);
+        try {
+            assertTrue(terms.isShowing());
+            assertFalse(Terms.online(a));
+            assertFalse(Regional.auto(a));
+            assertTrue(a.lookups.isEmpty());
+        } finally { terms.dismiss(); }
     }
     public void mixedInput() throws Exception {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true);

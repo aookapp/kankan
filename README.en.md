@@ -58,7 +58,7 @@ The [download page](https://kk.935999.xyz/) offers only the signed Community APK
 
 Public streams use the current system network, including a VPN. Carrier-only streams still require an eligible network. Measurement and reporting remain disabled on VPNs.
 
-**Source version 2.1.3** addresses display corruption on some Qualcomm phones running Android 8. Builds with regional detection show initial sync progress and let viewers switch back to automatic detection without restarting. The download page lists the current signed Community release.
+**Source version 2.1.4** simplifies first use of the bundled edition. One confirmation enables regional matching and quality reports. If the first channel cannot start, the player tries its other streams before trying an alternative channel. The download page lists the current signed Community release.
 
 Maintainers can [build and sign locally](android/COMMUNITY_RELEASE.md), run the [content processor](deploy/content/README.md) or [optional quality service](server/deploy/README.md) and [replicate encrypted snapshots](server/deploy/SYNC.md). A standby does not accept writes. Keep signing keys, restore identities and personal feed data out of the public repository.
 
@@ -70,13 +70,13 @@ Up increases the displayed channel number by default. Reverse the direction in S
 
 On a phone, the timeline shows the current programme’s progress when available. The programme and full-screen buttons keep the same height and the controls stay in place when the guide changes.
 
-A build configured with a community service offers automatic sharing as a separate choice. It uses the current unmetered Wi-Fi connection, or Ethernet on a TV, without reading a network name or asking for location permissions. After about 30 seconds of stable playback the first eligible result can be shared. Later results are batched approximately every five minutes and at the end of a sweep. Turn sharing off under Network Checks to discard pending uploads. Imported and personal links are excluded.
+The bundled edition explains network matching and quality reports before asking the viewer to confirm or exit. The Community release ships without a reporting service. Other self-hosted builds may offer a separate sharing choice. It uses the current unmetered Wi-Fi connection, or Ethernet on a TV, without reading a network name or asking for location permissions. After about 30 seconds of stable playback the first eligible result can be shared. Later results are batched approximately every five minutes and at the end of a sweep. Turn sharing off under Network Checks to discard pending uploads. Imported and personal links are excluded.
 
 The gear opens Settings directly. The three-line button opens the playback menu. Both include Picture and Sound. You can compare channels, search results, routes, picture sizes and quality levels without reopening the panel. Back goes up one level. Close returns directly to the picture.
 
 Under Picture and Sound, choose a 5, 10, 15 or 20 second startup timeout per attempt. The default is 5 seconds. The route indicator shows the source category, current position and total. Decoder preferences and selectable captions are saved per route. The player shows the actual decoder and can switch subtitle tracks without restarting playback. A local build with the optional FFmpeg video module has additional [licensing terms](LICENSING.md).
 
-Compatibility display is available per route in Picture and Sound. It switches the output from SurfaceView to TextureView, using the same system decoder. Android 8 phones try it automatically for 4K HEVC regardless of HDR tags. The choice uses the selected video format and actual dimensions. Up to 128 automatic results are kept locally. Manual overrides take priority.
+Compatibility display is available per route in Picture and Sound. It switches the output from SurfaceView to TextureView, using the same system decoder. Android 8 and 8.1 phones reporting Qualcomm hardware use it by default. Other phones on these versions try it for 4K HEVC regardless of HDR tags. The choice uses the selected video format and actual dimensions. Up to 128 automatic results are kept locally. Manual overrides take priority.
 
 The player retries an interrupted live channel up to three times, with delays of 0.7, 2 and 4.5 seconds. It respects pause, station changes and normal completion of on-demand video. Press OK on the remote or tap Retry to reconnect. When a confirmed live outage lasts about 30 seconds, a five-second countdown offers a single switch to the next visible channel. Back cancels it. Disable it in Settings → Picture and Sound. The player tries to keep the last frame visible while the replacement loads, using one decoder.
 

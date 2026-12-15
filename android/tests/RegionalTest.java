@@ -427,7 +427,7 @@ public class RegionalTest {
             advance(5000);assertEquals(1,a.plays.size());
         }
     }
-    @Test public void delayedInitialMatchKeepsOneFallbackAndManualSwitchUsesNewChannels()throws Exception{
+    @Test public void failedFirstNationalStationAdvancesBeforeLateLocalListWithoutStealingPlayback()throws Exception{
         Lists.save(app,"cn",PlaybackRefreshTest.list("ABC",1),false);
         try(ActivityController<OpeningPlayer> c=Robolectric.buildActivity(OpeningPlayer.class).setup()){
             OpeningPlayer a=c.get();
@@ -437,11 +437,14 @@ public class RegionalTest {
             advance(LiveActivity.FIRST_SYNC_MS+20);
             assertEquals("A",a.channel.name);
             a.events.onFailure("连接超时");advance(5);
-            assertEquals(1,a.plays.size());
+            assertEquals(2,a.plays.size());assertTrue(a.rendering);
+            assertEquals("B",a.channel.name);
+            LiveSession playing=a.session;
             a.next();a.next();
-            assertEquals(1,a.plays.size());
-            a.step(-1);assertEquals(2,a.plays.size());
-            assertNotEquals("A",a.channel.name);
+            assertEquals(2,a.plays.size());assertSame(playing,a.session);
+            assertEquals("B",a.channel.name);
+            a.step(-1);assertEquals(3,a.plays.size());
+            assertNotEquals("B",a.channel.name);
         }
     }
     @Test public void switchingBackToAutomaticKeepsPlaybackAndUsesConfirmedNetworkWithoutRestart()throws Exception{
