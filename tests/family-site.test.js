@@ -67,3 +67,105 @@ test('practice and print expose the two editions and the same five real launcher
     assert.match(read('family/cards/cards.css'), /@page[\s\S]*A4/i);
     assert.match(read('family/practice/practice.js'), /localService/);
 });
+
+function cardsPage({ua = '', print = null, query = ''} = {}) {
+    const html = read('family/cards/index.html');
+    const elements = {};
+    for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
+        elements[id] = {
+            textContent: '', hidden: false,
+            addEventListener(type, handler) { this[type] = handler; },
+            setAttribute(name, value) { this[name] = value; },
+            scrollIntoView() { this.scrolled = true; }
+        };
+    }
+    for (const name of ['edition','icon']) {
+        const select = html.split('<select id="' + name + '">')[1].split('</select>')[0];
+        const opts = [...select.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)</g)];
+        const el = elements[name];
+        el.options = opts.map(([,value,text]) => ({value,text}));
+        Object.defineProperty(el, 'value', {
+            set(value) { this.selectedIndex = this.options.findIndex(opt => opt.value === value); },
+            get() { return this.options[this.selectedIndex]?.value || ''; }
+        });
+    }
+    function flags() {
+        const values = new Set();
+        return {
+            toggle(key, on) { if (on) values.add(key); else values.delete(key); },
+            contains(key) { return values.has(key); }
+        };
+    }
+    const list = elements.instructions;
+    list.classList = flags();
+    list.children = [...html.matchAll(/<h3>([^<]+)<\/h3>/g)].map(([,title]) => ({
+        classList: flags(), querySelector: () => ({textContent: title})
+    }));
+    const logos = [{complete:true,naturalWidth:192},{complete:true,naturalWidth:192}];
+    const document = {
+        getElementById: id => elements[id],
+        querySelector: name => name === '.choices' && {},
+        querySelectorAll: name => ['[data-logo]','.paper img'].includes(name) ? logos : []
+    };
+    new Script(read('family/cards/cards.js')).runInNewContext({
+        document, navigator: {userAgent:ua}, location: {protocol:'https:',search:query},
+        history: {replaceState() { throw new Error('Browser disallows history changes'); }},
+        window: {print}
+    });
+    return {...elements, logos};
+}
+
+test('one step at a time, all steps, and restart use the same four card illustrations', () => {
+    const ui = cardsPage({query:'?edition=community&icon=retro'});
+    assert.match(ui.practice.href, /edition=community&icon=retro$/);
+    assert.equal(ui.instructions.children.length, 4);
+    assert.equal(ui.prev.disabled, true);
+    for (let n=0; n<4; n++) {
+        assert.equal(ui.progress.textContent, (n+1)+' / 4');
+        assert.equal(ui.instructions.children[n].classList.contains('current'), true);
+        if (n<3) ui['next-step'].click();
+    }
+    assert.equal(ui['next-step'].disabled,true);
+    ui.continue.click();
+    assert.equal(ui.progress.textContent,'1 / 4');
+    ui['next-step'].click();
+    ui.expand.click();
+    assert.equal(ui.instructions.classList.contains('single'),false);
+    assert.equal(ui.continue.hidden,true);
+    ui.expand.click();
+    assert.equal(ui.instructions.classList.contains('single'),true);
+    assert.equal(ui.progress.textContent,'2 / 4');
+    ui.prev.click();
+    assert.equal(ui.progress.textContent,'1 / 4');
+    assert.equal(ui.paging.scrolled,true);
+});
+
+test('embedded browsers keep the card usable even without printing or history changes', () => {
+    const ui=cardsPage({ua:'Mobile MicroMessenger', print() {}, query:'?edition=unknown&icon=unknown'});
+    assert.equal(ui.print.hidden,true);
+    assert.match(ui.ready.textContent,/微信/);
+    assert.equal(ui.icon.value,'wink');
+    ui.edition.value='community';
+    ui.edition.change();
+    assert.equal(ui.icon.value,'sun');
+    assert.equal(ui.logos[1].src,ui.logos[0].src);
+    assert.match(ui.banner.src,/banner-community-sun\.png$/);
+    assert.equal(cardsPage().print.hidden,true);
+});
+
+test('print waits for usable images and reports a blocked native print dialog', () => {
+    let attempts=0;
+    const ui=cardsPage({print() { attempts++; throw new Error('Unavailable'); }});
+    ui.logos[1].complete=false;
+    ui.print.click();
+    assert.match(ui.ready.textContent,/加载/);
+    ui.logos[1].complete=true;
+    ui.logos[1].naturalWidth=0;
+    ui.print.click();
+    assert.match(ui.ready.textContent,/没有载入/);
+    assert.equal(attempts,0);
+    ui.logos[1].naturalWidth=192;
+    ui.print.click();
+    assert.equal(attempts,1);
+    assert.match(ui.ready.textContent,/浏览器/);
+});
