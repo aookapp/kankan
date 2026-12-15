@@ -58,7 +58,11 @@ The [download page](https://kk.935999.xyz/) offers only the signed Community APK
 
 Public streams use the current system network, including a VPN. Carrier-only streams still require an eligible network. Measurement and reporting remain disabled on VPNs.
 
+**Source version 2.1.3** addresses display corruption on some Qualcomm phones running Android 8. Builds with regional detection show initial sync progress and let viewers switch back to automatic detection without restarting. The download page lists the current signed Community release.
+
 Maintainers can [build and sign locally](android/COMMUNITY_RELEASE.md), run the [content processor](deploy/content/README.md) or [optional quality service](server/deploy/README.md) and [replicate encrypted snapshots](server/deploy/SYNC.md). A standby does not accept writes. Keep signing keys, restore identities and personal feed data out of the public repository.
+
+For self-distributed builds, the [read-only update server](server/updates.py) serves a signed APK and its manifest from a directory you control. See the [setup guide](MAINTENANCE.md#自建应用更新入口). Keep private packages outside any public download directory.
 
 ## Viewing
 

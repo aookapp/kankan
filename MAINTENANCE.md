@@ -55,6 +55,18 @@ npm run maintain -- ../inputs ../previews
 
 维护台只准备本机文件，不执行上传或正式发布。自用版含私人配置，更新文件仅供受控分发。更新站点可见正常 HTTP 连接信息，检查时不附带播放内容、台名、测速结果或设备序列号。
 
+### 自建应用更新入口
+
+[更新服务](server/updates.py) 只需要 Python 3.10 或更高版本。它只读一个目录，不依赖播放列表、质量库或定时任务。使用已经签名并验证过的发布目录。将示例中的应用 ID 和目录替换成自己的值。
+
+```sh
+python3 -B server/updates.py --package org.example.player --directory "$HOME/player-updates" --port 8080
+```
+
+服务只监听本机回环地址。将 HTTPS 站点的 `/updates/` 原样转发到 `127.0.0.1:8080`，保留路径和请求头，关闭重定向、压缩和缓存。例如版本码为 29 时，更新目录里应有 `org.example.player.json` 和 `org.example.player-29.apk`。清单最多 32 KiB，安装包最多 128 MiB。
+
+播放器通过 `User-Agent` 标识自身。这个值可被模仿，无法验证下载者身份。仅放入允许分发的文件，需要限制访问时请在外层另行控制。撤下清单可停止新提示，若还要停止已有下载链接，需同时移走对应安装包。
+
 ## 维护官方规则
 
 生成器配置中的 `officialBlocklist` 是字符串数组，编译产物是 `blocklist.json`。每个版本最多 512 条，文件最大 64 KiB。由外部 `android.json` 开启 `officialBlocklist` 构建选项时，需把该文件放到同一目录作为离线起点。线上使用订阅根地址下的同名文件。
