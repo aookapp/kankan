@@ -22,10 +22,15 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vesaa.mytv.ui.screens.leanback.classicpanel.components.LeanbackClassicPanelIptvList
+
+internal const val COMMUNITY_PACKAGE = "app.kankantv.player.community"
+internal const val FAMILY_ENTRY = "看看电视公益版"
+private const val FREE_NOTICE = "永久免费 · 无需购买或激活"
 
 @Composable
 internal fun PanelHeader(session: PanelSession, route: Route, revision: Int, compact: Boolean, width: Dp) {
@@ -136,6 +141,23 @@ private fun sourceName(name: String) = when(name){
 
 @Composable
 internal fun MenuContent(session: PanelSession, route: Route, revision: Int, compact: Boolean) {
+    if (route.page != Page.MENU) {
+        MenuRows(session, route, revision, compact)
+        return
+    }
+    // Keep the notice in the panel itself, outside the scrolling and focusable actions.
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) { MenuRows(session, route, revision, compact) }
+        val size = if (session.simple) 16 else 14
+        DividerLine()
+        Text(FREE_NOTICE, Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
+            color = if (session.simple) Pearl else Muted, fontSize = size.sp, lineHeight = (size+5).sp,
+            textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun MenuRows(session: PanelSession, route: Route, revision: Int, compact: Boolean) {
     val a = session.a
     val prefs = a.prefs()
     val channel = a.channel
@@ -335,13 +357,30 @@ internal fun MenuContent(session: PanelSession, route: Route, revision: Int, com
             }
             Page.ABOUT -> {
                 val version = remember { a.packageManager.getPackageInfo(a.packageName,0).versionName }
+                val website = remember(a) { ProjectPage.websiteUrl(a).isNotEmpty() }
+                val project = AppConfig.project(a)
+                val updates = a.updates.enabled()
                 Detail(session.appName + "  " + version)
-                Detail("播放器免费使用，无需购买会员或激活码。")
-                if(a.updates.enabled())entry("检查更新",R.drawable.ic_refresh_cw,Page.UPDATE,
+                Detail(FREE_NOTICE)
+                if(updates)entry("检查更新",R.drawable.ic_refresh_cw,Page.UPDATE,
                     detail=if(a.updates.offered()) "有新版本" else "",first=true) {
                     session.push(Page.UPDATE)
                     if(!a.updates.ready())a.updates.check(true)
                 }
+                if (website) {
+                    entry("访问官网", R.drawable.ic_globe, first = !updates) {
+                        if (LauncherIcon.defaultFor(a) == LauncherIcon.WINK) ProjectPage.showFamily(a)
+                        else ProjectPage.showWebsite(a)
+                    }
+                    if (a.packageName == COMMUNITY_PACKAGE) {
+                        entry(FAMILY_ENTRY, R.drawable.ic_tv_minimal_play) { ProjectPage.showFamily(a) }
+                    }
+                }
+                if(project.isNotEmpty())entry("开源代码",R.drawable.ic_source_code,first=!updates && !website){
+                    ProjectPage.show(a,project)
+                }
+                entry("开源许可",R.drawable.ic_file_text,Page.LICENSE,first=project.isEmpty() && !updates && !website)
+                DividerLine()
                 Detail(if(a.tv) "上下换台，左右换线，按确认选台，按返回收起列表。按菜单可用数字选台。红键屏蔽本台，误按可用返回键撤销。"
                        else "上下滑动换台，左右滑动换线。可连续选台和试线路，轻点画面收起列表。点台号可输入数字，长按频道可收藏或屏蔽。")
                 if(session.directory) Detail("地区频道仅供有权访问的网络使用。")
@@ -349,11 +388,6 @@ internal fun MenuContent(session: PanelSession, route: Route, revision: Int, com
                        else "双指张开放大占满，合拢恢复原比例。长按上一台可返回上次频道。")
                 Detail("在线台标由 myTVlogo 提供，默认关闭。")
                 Detail("使用 AndroidX Media3 播放器，选台面板与播放策略基于 VsTV 2.2.3 的 MIT 授权代码改造。")
-                val project=AppConfig.project(a)
-                if(project.isNotEmpty())entry("项目主页",R.drawable.ic_link,first=!a.updates.enabled()){
-                    ProjectPage.show(a,project)
-                }
-                entry("开源许可",R.drawable.ic_file_text,Page.LICENSE,first=project.isEmpty() && !a.updates.enabled())
             }
             Page.UPDATE -> {
                 val updater = a.updates

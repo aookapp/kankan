@@ -57,6 +57,7 @@ jobs:
         shell: pwsh
         run: |
           ./android/tests/profile.test.ps1 -OutputDir $env:RUNNER_TEMP
+          ./android/tests/website.test.ps1 -OutputDir $env:RUNNER_TEMP
           ./android/tests/prepare-fixtures.ps1 -OutputDir "$env:RUNNER_TEMP/fixtures"
       - name: Read both playlists in Java
         run: |
@@ -94,13 +95,15 @@ jobs:
           "ANDROID_HOME=$sdk" >> $env:GITHUB_ENV
       - name: Build and audit the unsigned Community APK
         shell: pwsh
+        env:
+          KK_PUBLIC_FAMILY_URL: ${{ vars.KK_PUBLIC_FAMILY_URL }}
         run: |
           $output = "$env:RUNNER_TEMP/community-package"
           $tools = @{
               JdkHome = $env:JAVA_HOME
               BuildTools = "$env:ANDROID_HOME/build-tools/35.0.0"
           }
-          ./android/ci-community.ps1 @tools -ArtifactsRoot "$env:RUNNER_TEMP/kankan" -OutputDir $output -Gradle (Get-Command gradle.bat).Source
+          ./android/ci-community.ps1 @tools -ArtifactsRoot "$env:RUNNER_TEMP/kankan" -OutputDir $output -Gradle (Get-Command gradle.bat).Source -PublicFamilyUrl $env:KK_PUBLIC_FAMILY_URL
           $files = @(Get-ChildItem -LiteralPath $output -File -Filter '*-unsigned.apk')
           if ($files.Count -ne 1) { throw 'Community APK missing' }
           ./android/tests/community-release.test.ps1 @tools -InputApk $files[0].FullName -OutputDir "$env:RUNNER_TEMP/unsigned-check"

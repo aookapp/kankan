@@ -1,7 +1,10 @@
+. "$PSScriptRoot/website.ps1"
+
 # Keep the same five component names and enabled states across updates. The first
 # slot is always the installed default, even when its artwork is the orange wink.
-function Write-KankanBrandManifest([string]$Source,[string]$Destination,[bool]$WithChannels) {
+function Write-KankanBrandManifest([string]$Source,[string]$Destination,[bool]$WithChannels,[string]$PublicFamilyUrl = '') {
     $document = [xml](Get-Content -LiteralPath $Source -Raw)
+    Set-KankanFamilyPage $document $PublicFamilyUrl
     $ns = 'http://schemas.android.com/apk/res/android'
     $application = $document.manifest.application
     if ($WithChannels) {

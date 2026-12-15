@@ -40,6 +40,12 @@ public class AutoReportsTest {
         now = System.currentTimeMillis() - 30000;
     }
 
+    @Test public void freeUseIsClearBeforeAcceptingTerms() {
+        prefs.edit().remove(Terms.REVIEW).commit();
+        assertTrue(Terms.text(context).startsWith("播放器永久免费，无需购买或付费激活。"));
+        assertFalse(Terms.ready(context));
+    }
+
     private void measurement(Catalog.Entry item, long time, int status, int ms) throws Exception {
         JSONObject local = new JSONObject().put("status", status).put("responseMs", ms)
                 .put("time", time).put("ok", status == 200 || status == 206)

@@ -2,7 +2,10 @@ package app.kankantv.player;
 
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -23,10 +26,16 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import java.lang.ref.WeakReference;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** The QR is generated locally. Only an explicit tap may launch another app. */
 final class ProjectPage {
     private static final String BASE = "https://github.com/";
+    private static final String FAMILY_META = "app.kankantv.player.PUBLIC_FAMILY_PAGE";
+    private static final String FAMILY_PATH = "/family/";
+    private static final Pattern FAMILY_LINK = Pattern.compile(
+            "https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+([a-z]{2,63})" + FAMILY_PATH);
     private static WeakReference<AlertDialog> shown = new WeakReference<>(null);
     private ProjectPage() {}
 
@@ -41,6 +50,37 @@ final class ProjectPage {
                 || repo.equals(".") || repo.equals("..") || repo.toLowerCase(Locale.ROOT).endsWith(".git"))
             return "";
         return BASE + repository;
+    }
+
+    // Match the build-time policy without resolving a host, following a redirect or reading a feed.
+    static String familyAddress(String value) {
+        if (value == null || value.length() > "https://".length() + 253 + FAMILY_PATH.length()) return "";
+        Matcher match = FAMILY_LINK.matcher(value);
+        if (!match.matches()) return "";
+        switch (match.group(1)) {
+            case "local": case "localhost": case "internal": case "lan": case "home":
+            case "arpa": case "invalid": case "test": case "onion": case "example":
+            case "corp": case "intranet": case "private": case "localdomain":
+                return "";
+            default:
+                return value;
+        }
+    }
+
+    static String familyUrl(Context context) {
+        try {
+            ApplicationInfo app = context.getPackageManager().getApplicationInfo(
+                    context.getPackageName(), PackageManager.GET_META_DATA);
+            if (app.metaData == null) return "";
+            return familyAddress(app.metaData.getString(FAMILY_META));
+        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+            return "";
+        }
+    }
+
+    static String websiteUrl(Context context) {
+        String family = familyUrl(context);
+        return family.isEmpty() ? "" : family.substring(0, family.length() - FAMILY_PATH.length()) + "/";
     }
 
     static void dismiss(LiveActivity a) {
@@ -74,7 +114,7 @@ final class ProjectPage {
         return PlayerStyle.button(a,name,primary,false,a.simple?18:16);
     }
 
-    private static ImageView qr(LiveActivity a, String url, int edge) throws WriterException {
+    private static ImageView qr(LiveActivity a, String url, int edge, String title) throws WriterException {
         int padding = dp(a, 6);
         int side = Math.min(640, Math.max(160, edge - 2 * padding));
         BitMatrix matrix = new QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, side, side);
@@ -89,13 +129,25 @@ final class ProjectPage {
         code.setBackground(rounded(a, Color.WHITE, 18));
         code.setPadding(padding, padding, padding, padding);
         code.setClipToOutline(true);
-        code.setContentDescription("项目主页二维码");
+        code.setContentDescription(title + "二维码");
         return code;
     }
 
     static void show(LiveActivity a, String url) {
-        if (a.isFinishing() || a.isDestroyed() || url == null || !url.startsWith(BASE)
-                || !url.equals(address(url.substring(BASE.length())))) return;
+        if (url == null || !url.startsWith(BASE) || !url.equals(address(url.substring(BASE.length())))) return;
+        present(a, url, "项目主页", "查看源代码");
+    }
+
+    static void showFamily(LiveActivity a) {
+        present(a, familyUrl(a), "看看电视公益版", "了解公益版");
+    }
+
+    static void showWebsite(LiveActivity a) {
+        present(a, websiteUrl(a), "看看TV 官网", "访问官网");
+    }
+
+    private static void present(LiveActivity a, String url, String heading, String action) {
+        if (url.isEmpty() || a.isFinishing() || a.isDestroyed()) return;
         AlertDialog previous = shown.get();
         if (previous != null && previous.isShowing() && previous.getOwnerActivity() == a) return;
 
@@ -109,7 +161,7 @@ final class ProjectPage {
         body.setGravity(Gravity.CENTER);
         body.setPadding(pad, pad, pad, pad);
         scroll.addView(body, -1, -2);
-        TextView title = text(a, "项目主页", a.simple ? 25 : 22, PlayerStyle.PEARL);
+        TextView title = text(a, heading, a.simple ? 25 : 22, PlayerStyle.PEARL);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         LinearLayout details = new LinearLayout(a);
@@ -122,12 +174,12 @@ final class ProjectPage {
         }
 
         int edge = dp(a, Math.min(a.tv ? 224 : 184, Math.max(128, (side ? height : width) - 96)));
-        String hint = a.tv ? "用手机扫码查看源代码" : "扫码或在浏览器中查看源代码";
+        String hint = (a.tv ? "用手机扫码" : "扫码或在浏览器中") + action;
         try {
-            body.addView(qr(a, url, edge), edge, edge);
+            body.addView(qr(a, url, edge, heading), edge, edge);
             if (side) details.setPadding(dp(a, 20), 0, 0, 0);
         } catch (WriterException | IllegalArgumentException unavailable) {
-            hint = "请访问下方地址查看源代码";
+            hint = "请访问下方地址" + action;
         }
         TextView help = text(a, hint, a.simple ? 17 : 15, PlayerStyle.MUTED);
         help.setPadding(0, dp(a, 12), 0, dp(a, 4));

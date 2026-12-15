@@ -1,6 +1,6 @@
 # Kankan TV
 
-**[Download Kankan TV](https://aookapp.github.io/kankan/)** · **[Family setup and remote control practice (Chinese)](https://aookapp.github.io/kankan/family/)** · [中文](README.md)
+**[Download Kankan TV](https://kk.935999.xyz/)** · **[Family setup and remote control practice (Chinese)](https://kk.935999.xyz/family/)** · [中文](README.md)
 
 [Android](android/README.md) · [Component notices](android/PLAYER.md) · [Licensing](LICENSING.md)
 
@@ -54,7 +54,7 @@ Use the Android player on its own or add the M3U and XMLTV generator and optiona
 
 ## Installation
 
-The [download page](https://aookapp.github.io/kankan/) offers only the signed Community APK for Android 6.0 or later. The same file works on phones and TVs. To update, install a newer release signed with the same certificate over your existing copy. Look for **看看TV** with the yellow icon unless you changed it in Settings.
+The [download page](https://kk.935999.xyz/) offers only the signed Community APK for Android 6.0 or later. The same file works on phones and TVs. Playback is free and requires no paid activation. From version 2.1.1, the About menu links to the website and the family edition page. On TV, scan the QR code with a phone. To update, install a newer release signed with the same certificate over your existing copy. Look for **看看TV** with the yellow icon unless you changed it in Settings.
 
 Public streams use the current system network, including a VPN. Carrier-only streams still require an eligible network. Measurement and reporting remain disabled on VPNs.
 

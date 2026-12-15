@@ -1,6 +1,6 @@
 # 看看TV
 
-**[下载看看TV 通用版](https://aookapp.github.io/kankan/)** · **[帮家人安装和练习换台](https://aookapp.github.io/kankan/family/)** · [English](README.en.md)
+**[下载看看TV 通用版](https://kk.935999.xyz/)** · **[帮家人安装和练习换台](https://kk.935999.xyz/family/)** · [English](README.en.md)
 
 [Android 构建](android/README.md) · [播放器来源](android/PLAYER.md) · [许可范围](LICENSING.md)
 
@@ -64,7 +64,7 @@
 
 ## 安装和更新
 
-从[官网下载页](https://aookapp.github.io/kankan/)获取带正式签名的 `KankanCommunity` 安装包。Android 6.0 及以上的电视和手机共用一份。公开下载仅提供通用版。更新时使用同一签名的新版覆盖安装。测试版与正式版的证书不同，请先保留原始订阅和设置。
+从[官网下载页](https://kk.935999.xyz/)获取带正式签名的 `KankanCommunity` 安装包。Android 6.0 及以上的电视和手机共用一份。公开下载仅提供通用版。播放器永久免费，无需购买或付费激活。2.1.1 起，在“关于”可访问官网和看看电视公益版介绍，电视可用手机扫码查看。更新时使用同一签名的新版覆盖安装。测试版与正式版的证书不同，请先保留原始订阅和设置。
 
 开启系统 VPN 时，公开频道沿用系统当前网络。运营商专网频道需要相应的本地网络。VPN 开启期间不把出口地区当作运营商接入凭据，也不进行线路测速和质量上传。遇到部分台不能播时，先在“画面与声音”试同台其他可用线路。
 

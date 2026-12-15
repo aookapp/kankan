@@ -284,7 +284,14 @@ public class VsPanelTest {
             button.getLocationInWindow(xy);
             assertTrue("Action clipped at "+xy[1]+" of "+measured,xy[1]>=0&&xy[1]+button.getHeight()<=measured);
         }
-        assertFalse(Terms.text(a).contains("://"));
+        String terms=Terms.text(a);
+        assertFalse(terms.contains("://"));
+        assertTrue(terms.contains("永久免费"));
+        assertTrue(terms.contains("无需购买") && terms.contains("激活"));
+        assertTrue(terms.contains("有权观看"));
+        ArrayList<View> notice=new ArrayList<>();
+        decor.findViewsWithText(notice,"永久免费",View.FIND_VIEWS_WITH_TEXT);
+        assertFalse("The usage notice must actually be displayed",notice.isEmpty());
         if(a.tv){
             // Native Android handles unconsumed direction keys in ViewRootImpl after
             // Dialog.dispatchKeyEvent. Send keys through the root, as a TV remote does.
@@ -678,6 +685,149 @@ public class VsPanelTest {
             assertEquals("CCTV-12",a.channel.name);
         }finally{if(controller!=null)teardown();}
     }
+    // Read the actual Compose tree. The menu footer is outside the scrolling rows
+    // and must remain visible without stealing a D-pad target.
+    private static androidx.compose.ui.semantics.SemanticsNode panelRoot(View view){
+        if(view instanceof androidx.compose.ui.node.RootForTest){
+            return ((androidx.compose.ui.node.RootForTest)view).getSemanticsOwner().getUnmergedRootSemanticsNode();
+        }
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                androidx.compose.ui.semantics.SemanticsNode root=panelRoot(group.getChildAt(i));
+                if(root!=null)return root;
+            }
+        }
+        return null;
+    }
+    private static androidx.compose.ui.semantics.SemanticsNode textNode(
+            androidx.compose.ui.semantics.SemanticsNode node,String label){
+        androidx.compose.ui.semantics.SemanticsConfiguration config=node.getConfig();
+        androidx.compose.ui.semantics.SemanticsProperties properties=androidx.compose.ui.semantics.SemanticsProperties.INSTANCE;
+        if(config.contains(properties.getText())){
+            for(Object part:config.get(properties.getText()))if(label.equals(part.toString()))return node;
+        }
+        for(androidx.compose.ui.semantics.SemanticsNode child:node.getChildren()){
+            androidx.compose.ui.semantics.SemanticsNode hit=textNode(child,label);
+            if(hit!=null)return hit;
+        }
+        return null;
+    }
+    private androidx.compose.ui.semantics.SemanticsNode panelText(String label){
+        androidx.compose.ui.semantics.SemanticsNode root=panelRoot(panel());
+        assertNotNull("Compose panel is not attached",root);
+        return textNode(root,label);
+    }
+    private void freePlayerNotice(){
+        androidx.compose.ui.semantics.SemanticsNode text=panelText("永久免费 · 无需购买或激活");
+        assertNotNull("Free player notice",text);
+        assertTrue("Free notice clipped",text.getBoundsInRoot().getHeight()>0);
+        assertFalse(text.getConfig().contains(androidx.compose.ui.semantics.SemanticsActions.INSTANCE.getOnClick()));
+    }
+    private void tapLabel(String label){
+        androidx.compose.ui.semantics.SemanticsNode node=panelText(label);
+        assertNotNull(label,node);
+        androidx.compose.ui.geometry.Rect bounds=node.getBoundsInWindow();
+        assertTrue(label+" not visible",bounds.getWidth()>0&&bounds.getHeight()>0);
+        tap(Math.round((bounds.getLeft()+bounds.getRight())/2),Math.round((bounds.getTop()+bounds.getBottom())/2));
+    }
+    private void checkLinkDialog(String title,String expected){
+        Dialog dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(dialog);assertNotSame(a.chooser,dialog);assertTrue(dialog.isShowing());
+        View decor=dialog.getWindow().getDecorView();
+        ArrayList<View> qr=new ArrayList<>(),address=new ArrayList<>();
+        decor.findViewsWithText(qr,title+"二维码",View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        decor.findViewsWithText(address,expected,View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1,qr.size());assertEquals(1,address.size());
+        assertEquals(expected,((TextView)address.get(0)).getText().toString());
+        assertNull("A menu entry must not start a browser automatically",shadowOf(a).getNextStartedActivity());
+        dialog.dismiss();settle();
+    }
+    private static final String PAGE_META="app.kankantv.player.PUBLIC_FAMILY_PAGE";
+    private static final String EXAMPLE_SITE="https://portal.example.org/";
+    private static final String FAMILY_LABEL="看看电视公益版";
+    private void aboutPage(){
+        a.openPanel(LiveActivity.SETTINGS);settle();
+        ((VsPanel.Sheet)a.chooser).getState().push(Page.ABOUT,"");
+        settle();screen(Page.ABOUT);freePlayerNotice();
+    }
+    private void publicPageLinks(String display,String prefix) throws Exception {
+        setup(display);
+        android.content.pm.ApplicationInfo info=shadowOf(a.getPackageManager())
+                .getInternalMutablePackageInfo(a.getPackageName()).applicationInfo;
+        android.os.Bundle saved=info.metaData;
+        try{
+            info.metaData=new android.os.Bundle();
+            aboutPage();assertNull(panelText("访问官网"));assertNull(panelText(FAMILY_LABEL));
+            assertNotNull(panelText("开源代码"));
+            a.dismissPanel();settle();
+            info.metaData.putString(PAGE_META,EXAMPLE_SITE+"family/");
+            assertEquals(EXAMPLE_SITE,ProjectPage.websiteUrl(a));
+            boolean community="app.kankantv.player.community".equals(a.getPackageName());
+            System.out.println("PAGE_LINKS display="+display+" package="+a.getPackageName()+" family="+community);
+            LiveSession playing=a.session;
+            a.quickMenu();settle();screen(Page.MENU);freePlayerNotice();
+            if(a.tv)assertEquals("直播频道",current().getFocus());
+            capture(prefix+"-free-menu");
+            a.dismissPanel();settle();
+            aboutPage();
+            if(a.tv)assertEquals("检查更新",current().getFocus());
+            assertNotNull(panelText("访问官网"));assertEquals(community,panelText(FAMILY_LABEL)!=null);
+            capture(prefix+"-web-about");
+            if(a.tv){focusRow("访问官网");press(KeyEvent.KEYCODE_DPAD_CENTER);}
+            else tapLabel("访问官网");
+            if ("看看电视".equals(LauncherIcon.appName(a))) {
+                assertFalse(community);
+                checkLinkDialog(FAMILY_LABEL,EXAMPLE_SITE+"family/");
+            } else checkLinkDialog("看看TV 官网",EXAMPLE_SITE);
+            if(community){
+                if(a.tv){focusRow(FAMILY_LABEL);press(KeyEvent.KEYCODE_DPAD_CENTER);}
+                else tapLabel(FAMILY_LABEL);
+                checkLinkDialog(FAMILY_LABEL,EXAMPLE_SITE+"family/");
+            }
+            assertSame(playing,a.session);
+            a.dismissPanel();settle();
+            // Simulate a fresh empty catalogue, never fetch an external playlist.
+            ChannelGuide.Channel original=a.channel;
+            a.release();a.channel=null;a.shown=a.all=Collections.emptyList();
+            a.showChannels();settle();screen(Page.CHANNELS);
+            assertNotNull(panelText("添加直播链接"));assertEquals(community,panelText(FAMILY_LABEL)!=null);
+            capture(prefix+"-empty-links");
+            if(community){
+                if(a.tv){
+                    for(int i=0;i<4;i++)press(KeyEvent.KEYCODE_DPAD_DOWN);
+                    assertEquals(FAMILY_LABEL,current().getFocus());press(KeyEvent.KEYCODE_DPAD_CENTER);
+                }else tapLabel(FAMILY_LABEL);
+                checkLinkDialog(FAMILY_LABEL,EXAMPLE_SITE+"family/");
+                screen(Page.CHANNELS);
+                a.dismissPanel();settle();
+                HiddenChannels.hide(a,original);
+                try{
+                    a.showChannels();settle();
+                    assertNull(panelText(FAMILY_LABEL));assertNotNull(panelText("恢复已屏蔽频道"));
+                }finally{a.dismissPanel();HiddenChannels.restore(a,original.id);}
+                File corrupt=new File(a.getNoBackupFilesDir(),"personal-feeds.bin");
+                assertTrue("Needs a fresh test directory",corrupt.createNewFile());
+                try{
+                    try(FileOutputStream out=new FileOutputStream(corrupt)){out.write(1);}
+                    assertTrue(PersonalFeeds.damaged(a));
+                    a.showChannels();settle();
+                    assertNotNull(panelText("修复个人列表"));assertNull(panelText(FAMILY_LABEL));
+                }finally{a.dismissPanel();assertTrue(corrupt.delete());}
+            }
+            a.dismissPanel();settle();
+            info.metaData.putString(PAGE_META,EXAMPLE_SITE+"not-a-family-page/");
+            a.showChannels();settle();assertNull(panelText(FAMILY_LABEL));
+        }finally{
+            info.metaData=saved;
+        }
+    }
+    @Test public void aboutAndEmptyListsOfferOnlyConfiguredPublicPages() throws Exception {
+        try{
+            publicPageLinks("w960dp-h540dp-land-television","tv");teardown();
+            publicPageLinks("w360dp-h800dp-port","phone");
+        }finally{if(controller!=null)teardown();}
+    }
     @Test public void lastHiddenChannelCanBeRecoveredByEitherBackPath() throws Exception {
         try{
             setup("w960dp-h540dp-land-television");
@@ -690,6 +840,7 @@ public class VsPanelTest {
             for(boolean systemCallback:new boolean[]{false,true}){
                 a.quickHide();settle();
                 assertTrue(a.shown.isEmpty());assertTrue(a.canUndoHide());screen(Page.CHANNELS);
+                assertNull(panelText(FAMILY_LABEL));assertNotNull(panelText("撤销刚才的屏蔽"));
                 assertTrue(HiddenChannels.contains(a,station));
                 if(systemCallback){
                     // ComponentDialog's dispatcher exercises the Compose BackHandler
@@ -1120,7 +1271,7 @@ public class VsPanelTest {
         press(KeyEvent.KEYCODE_BACK);screen(Page.SETTINGS);
         focusRow("关于"+(bundled?"看看电视":"看看TV"));press(KeyEvent.KEYCODE_DPAD_CENTER);
         screen(Page.ABOUT);capture("tv-about");assertEquals("检查更新",current().getFocus());
-        focusRow("项目主页");press(KeyEvent.KEYCODE_DPAD_CENTER);
+        focusRow("开源代码");press(KeyEvent.KEYCODE_DPAD_CENTER);
         Dialog project=org.robolectric.shadows.ShadowDialog.getLatestDialog();
         assertTrue(project!=a.chooser&&project.isShowing());
         project.dismiss();

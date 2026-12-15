@@ -15,6 +15,10 @@ import androidx.compose.ui.Modifier
 @Composable
 internal fun EmptyChannels(session: PanelSession, route: Route) {
     val active = session.current === route
+    val a = session.a
+    val family = remember(a) {
+        a.packageName == COMMUNITY_PACKAGE && ProjectPage.familyUrl(a).isNotEmpty()
+    }
     Column(Modifier.fillMaxWidth().panelScroll(route.scroll)) {
         val hidden=HiddenChannels.items(session.a).isNotEmpty() || OfficialBlocklist.enabled(session.a)
         val damaged=PersonalFeeds.damaged(session.a)
@@ -27,6 +31,12 @@ internal fun EmptyChannels(session: PanelSession, route: Route) {
         PanelRow("添加 M3U 订阅",R.drawable.ic_add,chevron=false) { session.addPersonal(true) }
         PanelRow("导入播放列表",R.drawable.ic_file_text,chevron=false) { session.importPlaylist() }
         if (session.tv) PanelRow("用手机添加",R.drawable.ic_smartphone,chevron=false) {session.close(); session.a.pairPhone()}
+        if (family && !undo && !hidden && !damaged) {
+            PanelRow(FAMILY_ENTRY, R.drawable.ic_tv_minimal_play, chevron = false,
+                onFocus = { route.focus = FAMILY_ENTRY }) {
+                if (session.current === route && !a.canUndoHide()) ProjectPage.showFamily(a)
+            }
+        }
         if (session.directory) PanelRow("选择地区",R.drawable.ic_antenna) {session.push(Page.REGION)}
         PanelRow("设置",R.drawable.ic_settings) {session.push(Page.SETTINGS)}
     }

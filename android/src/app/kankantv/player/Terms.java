@@ -50,7 +50,7 @@ final class Terms {
     }
 
     static String text(Context c) {
-        String message="请只播放有权观看的内容。播放会消耗流量，画质取决于节目来源和网络。"
+        String message="播放器永久免费，无需购买或付费激活。\n\n请只播放有权观看的内容。播放会消耗流量，画质取决于节目来源和网络。"
             +"\n\n本机测速会在播放稳定后帮你选线。";
         if(!AppConfig.service(c).isEmpty()){
             message+="\n\n共享时自动上传线路摘要、地区、运营商、检测时间和响应结果。服务可见 IP，不上传观看记录。";

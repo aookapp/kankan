@@ -14,7 +14,8 @@ param(
     [switch]$JavaTestsOnly,
     [switch]$FfmpegVideo,
     [switch]$UnsignedOnly,
-    [string]$UpdateNotes = ''
+    [string]$UpdateNotes = '',
+    [string]$PublicFamilyUrl = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +26,9 @@ if (!$SecureRoot) { $SecureRoot = Join-Path $HOME '.kankan/signing' }
 $cache = Join-Path $ArtifactsRoot 'cache/android'
 . "$PSScriptRoot/profile.ps1"
 . "$PSScriptRoot/update-package.ps1"
-if ($JavaTestsOnly -and ($Edition -ne 'Community' -or $ProfileDir -or $ApplicationId)) {
+. "$PSScriptRoot/brand.ps1"
+Assert-KankanPublicFamilyUrl $PublicFamilyUrl
+if ($JavaTestsOnly -and ($Edition -ne 'Community' -or $ProfileDir -or $ApplicationId -or $PublicFamilyUrl)) {
     throw 'The test harness uses synthetic fixtures only.'
 }
 if ($Edition -eq 'Community' -and ($ProfileDir -or $ApplicationId)) {
@@ -81,8 +84,6 @@ function Invoke-AndroidTool([string]$Executable, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$(Split-Path $Executable -Leaf) failed with exit code $LASTEXITCODE" }
 }
 
-. "$PSScriptRoot/brand.ps1"
-
 $app = ([xml](Get-Content -LiteralPath $manifest -Raw)).manifest
 $androidNs = 'http://schemas.android.com/apk/res/android'
 $version = $app.GetAttribute('versionName', $androidNs)
@@ -113,7 +114,7 @@ if ($Edition -ne 'Community') {
     $profile = Get-Content -LiteralPath "$run/assets/android.json" -Raw | ConvertFrom-Json -AsHashtable
     $withChannels = $profile['playlists'].Count -gt 0
 }
-$appName = Write-KankanBrandManifest $manifest "$run/AndroidManifest.xml" $withChannels
+$appName = Write-KankanBrandManifest $manifest "$run/AndroidManifest.xml" $withChannels -PublicFamilyUrl $PublicFamilyUrl
 $manifest = "$run/AndroidManifest.xml"
 New-KankanBanner "$run/res/drawable-xhdpi/tv_banner.png" $appName
 if (!$JavaTestsOnly) {

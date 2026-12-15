@@ -9,12 +9,19 @@ param(
     [Parameter(ParameterSetName='Inspect')][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedCertificateSHA256,
     [Parameter(Mandatory,ParameterSetName='Build')][Parameter(ParameterSetName='Inspect')][string]$OutputDir,
     [string]$BuildTools,
-    [string]$JdkHome = $env:JAVA_HOME
+    [string]$JdkHome = $env:JAVA_HOME,
+    [string]$PublicFamilyUrl = ''
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $PSNativeCommandUseErrorActionPreference = $false
+. "$PSScriptRoot/website.ps1"
+Assert-KankanPublicFamilyUrl $PublicFamilyUrl
+$pageCheck = @{}
+if ($PSCmdlet.ParameterSetName -eq 'Build' -or $PSBoundParameters.ContainsKey('PublicFamilyUrl')) {
+    $pageCheck.PublicFamilyUrl = $PublicFamilyUrl
+}
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
 if (!$BuildTools -and $sdk) { $BuildTools = Join-Path $sdk 'build-tools/35.0.0' }
 if (!$JdkHome -or !$BuildTools) { throw 'Specify JDK 17 and Android Build Tools 35.0.0.' }
@@ -127,6 +134,7 @@ function Assert-CommunityLauncher([string]$Path) {
         throw 'Expected the yellow two-eye launcher artwork.'
     }
     $manifest = Read-CommunityDump xmltree $Path --file AndroidManifest.xml
+    Assert-KankanFamilyPageDump -XmlTree $manifest @pageCheck
     $nodes = $manifest -csplit '(?m)(?=^ +E: (?:application|activity(?:-alias)?|service|provider|receiver) )'
     $application = @($nodes -cmatch '^ +E: application ')
     $launch = @($nodes -cmatch '^ +E: activity(?:-alias)? ' -cmatch '"android\.intent\.category\.(?:LEANBACK_)?LAUNCHER"' -cnotmatch ':enabled\(\w+\)=false')
@@ -147,7 +155,7 @@ function Assert-CommunityLauncher([string]$Path) {
 if ($PSCmdlet.ParameterSetName -eq 'Build') {
     $ArtifactsRoot = Get-CommunityDestination $ArtifactsRoot
     if (!$Gradle) { $Gradle = (Get-Command gradle.bat -CommandType Application).Source }
-    & "$PSScriptRoot/build.ps1" -Edition Community -UnsignedOnly -ArtifactsRoot $ArtifactsRoot -Gradle $Gradle -JdkHome $JdkHome -BuildTools $BuildTools
+    & "$PSScriptRoot/build.ps1" -Edition Community -UnsignedOnly -ArtifactsRoot $ArtifactsRoot -Gradle $Gradle -JdkHome $JdkHome -BuildTools $BuildTools -PublicFamilyUrl $PublicFamilyUrl
     $InspectApk = Join-Path $ArtifactsRoot 'builds/vstv-community/build/outputs/apk/release/KankanLive-release-unsigned.apk'
 }
 $file = Get-Item -LiteralPath $InspectApk
