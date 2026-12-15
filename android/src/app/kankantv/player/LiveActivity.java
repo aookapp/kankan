@@ -38,6 +38,7 @@ public class LiveActivity extends Activity {
     Dialog chooser;
     QuietChecks quiet;
     final AreaLoader areas = new AreaLoader(this);
+    final MiguLoader migu = new MiguLoader(this);
     final LiveRecovery recovery = new LiveRecovery(this);
     final InterruptionAdvance advance = new InterruptionAdvance(this);
     final AppUpdates updates = new AppUpdates(this);
@@ -335,12 +336,7 @@ public class LiveActivity extends Activity {
     byte[] readRegionalList(Network network,String id)throws IOException{return Regional.download(this,network,id);}
     boolean chooseArea(String code,String carrier){keepLastStation=false;return areas.choose(code,carrier,false);}
     void detectArea(){areas.choose("00","unknown",true);}
-    void setMigu(boolean enabled){
-        if(!canView()||!AppConfig.subscriptions(this)||!"mobile".equals(Node.carrier(this))||Node.busy)return;
-        prefs().edit().putBoolean(Regional.MIGU,enabled).apply();
-        applySelection();
-        areas.refresh(false);
-    }
+    void setMigu(boolean enabled){migu.set(enabled);}
 
     public boolean setOfficialBlocklist(boolean enabled){
         if(!canView()||!OfficialBlocklist.setEnabled(this,enabled))return false;

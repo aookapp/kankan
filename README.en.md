@@ -58,7 +58,7 @@ The [download page](https://kk.935999.xyz/) offers only the signed Community APK
 
 Public streams use the current system network, including a VPN. Carrier-only streams still require an eligible network. Measurement and reporting remain disabled on VPNs.
 
-**Source version 2.1.4** simplifies first use of the bundled edition. One confirmation enables regional matching and quality reports. If the first channel cannot start, the player tries its other streams before trying an alternative channel. The download page lists the current signed Community release.
+**Source version 2.1.5** keeps the optional mobile-provider switch responsive during background checks. The player shows loading and retry states without interrupting a working stream. The download page lists the signed Community release.
 
 Maintainers can [build and sign locally](android/COMMUNITY_RELEASE.md), run the [content processor](deploy/content/README.md) or [optional quality service](server/deploy/README.md) and [replicate encrypted snapshots](server/deploy/SYNC.md). A standby does not accept writes. Keep signing keys, restore identities and personal feed data out of the public repository.
 

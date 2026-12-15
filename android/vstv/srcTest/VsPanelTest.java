@@ -48,8 +48,13 @@ public class VsPanelTest {
             if(action!=null)action.run();
             return result;
         }
-        @Override byte[] readRegionalList(android.net.Network n,String id){throw new AssertionError("No live downloads");}
-        @Override void regionTask(Runnable task){/* offline scenario, no network operations */}
+        Queue<Runnable> supplementJobs;
+        byte[] supplementReply;
+        @Override byte[] readRegionalList(android.net.Network n,String id){
+            if("migu".equals(id)&&supplementReply!=null)return supplementReply;
+            throw new AssertionError("No live downloads");
+        }
+        @Override void regionTask(Runnable task){if(supplementJobs!=null)supplementJobs.add(task);}
         @Override boolean autoOpen(){return false;}
         @Override boolean networkAvailable(){return online;}
         @Override LiveSession createEngine(LiveEngine.Listener events){
@@ -1539,7 +1544,7 @@ public class VsPanelTest {
         tap(145,305);screen(Page.REGION);capture("phone-region");
         press(KeyEvent.KEYCODE_BACK);screen(Page.SETTINGS);
         tap(140,458);screen(Page.MORE);capture("phone-more");
-        tap(140,457);screen(Page.CHECKS);capture("checks");
+        tapLabel("网络检测");screen(Page.CHECKS);capture("checks");
         assertFalse(ReportSync.enabled(a));
         tap(151,394);screen(Page.CHECKS);
         assertTrue(ReportSync.enabled(a));capture("checks-on");
@@ -1708,6 +1713,52 @@ public class VsPanelTest {
         if(!a.tv){tapLabel(label);return;}
         focusRow(label,"自动识别".equals(label)?KeyEvent.KEYCODE_DPAD_UP:KeyEvent.KEYCODE_DPAD_DOWN);
         press(KeyEvent.KEYCODE_DPAD_CENTER);
+    }
+
+    @Test public void mobileSupplementRetriesInTheOpenMenuWithoutRetuning() throws Exception {
+        for(String display:new String[]{"w360dp-h800dp-port","w960dp-h540dp-land-television"}){
+            try{
+                setup(display);
+                attachRegionWifi();
+                assertTrue(Regional.select(a,new Regional.Area("41","mobile"),false,Node.wifi(a),true));
+                // Both screen sizes share a sandbox in one test. Simulate a fresh
+                // device instead of reusing the first screen's successful retry.
+                a.prefs().edit().remove("stamp.area.migu").remove("count.migu")
+                    .putBoolean(Regional.MIGU,false).commit();
+                assertFalse(Regional.fresh(a,"migu"));
+                a.supplementJobs=new ArrayDeque<>();
+                a.supplementReply="not a playlist".getBytes("UTF-8");
+                int tunes=a.tunes;
+                LiveSession playing=a.session;
+                a.openPanel(LiveActivity.SETTINGS);settle();
+                Dialog sheet=a.chooser;
+                regionChoice("更多设置");screen(Page.MORE);
+                regionChoice("移动咪咕");screen(Page.MORE);
+                assertTrue(Regional.migu(a));assertNotNull(panelText("正在加载咪咕频道"));
+                assertEquals(1,a.supplementJobs.size());
+                a.supplementJobs.remove().run();settle();
+                assertEquals(display,"未能加载，请重试",a.migu.note());
+                assertTrue(display,a.migu.canRetry());
+                assertNotNull(display,panelText("未能加载，请重试"));
+                assertNotNull(display,panelText("重试咪咕"));
+                a.supplementReply=("#EXTM3U\n#EXTINF:-1,体育演示\nhttps://example.org/sport.m3u8\n").getBytes("UTF-8");
+                regionChoice("重试咪咕");screen(Page.MORE);
+                assertEquals(1,a.supplementJobs.size());
+                a.supplementJobs.remove().run();settle();
+                assertNotNull(panelText("已加入频道和备用线路"));assertNull(panelText("重试咪咕"));
+                assertSame(playing,a.session);assertEquals(tunes,a.tunes);
+                assertSame(sheet,a.chooser);
+                boolean found=false;
+                for(ChannelGuide.Channel channel:a.shown)
+                    if("体育演示".equals(channel.name))found=true;
+                assertTrue("Show the new channel before the panel closes",found);
+                a.dismissPanel();settle();
+                assertSame(playing,a.session);assertEquals(tunes,a.tunes);
+            }finally{
+                if(controller!=null)teardown();
+                Regional.invalidate();
+            }
+        }
     }
 
     private void changeRegionWhileUpdating(String display) throws Exception {

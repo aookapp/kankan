@@ -211,7 +211,7 @@ final class Regional {
         return age(c,id)<("migu".equals(id)?3600000L:DAY)&&!cached(c,id).isEmpty();
     }
     static synchronized List<Catalog.Entry> cached(Context c,String id){
-        if(id==null||age(c,id)>("migu".equals(id)?DAY:7*DAY))return Collections.emptyList();
+        if(id==null||!CarrierDirectory.has(id)||age(c,id)>("migu".equals(id)?DAY:7*DAY))return Collections.emptyList();
         File path=Lists.file(c,fileId(id)).getBaseFile();
         long stamp=Node.prefs(c).getLong("stamp.area."+id,0);
         if(!path.isFile())return Collections.emptyList();
@@ -244,8 +244,11 @@ final class Regional {
     interface Fetch {byte[] read(String id) throws IOException;}
     interface Current {boolean valid();}
     static String refresh(Context c,Network n,boolean force,Fetch fetch,Current current){
-        Area a=area(c);
+        return refresh(c,n,force,fetch,current,true);
+    }
+    static String refresh(Context c,Network n,boolean force,Fetch fetch,Current current,boolean includeMigu){
         List<String> feeds=desired(c);
+        if(!includeMigu && feeds.remove("migu") && feeds.isEmpty())return "";
         if(!CarrierDirectory.ready())return "地区目录暂不可用，保留全国频道和本地导入。";
         if(feeds.isEmpty()){
             return "没有匹配的运营商清单，保留全国频道和本地导入。";

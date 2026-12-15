@@ -249,9 +249,11 @@ private fun MenuRows(session: PanelSession, route: Route, revision: Int, compact
                 val scope=session.directory || AppConfig.hasList(a,"hn") ||
                     (AppConfig.hasList(a,"cn") && Lists.file(a,"extra").baseFile.exists())
                 if (scope) entry("频道范围",R.drawable.ic_list_filter,Page.SOURCE,detail=sourceName(Node.profile(a)),first=!alternate)
-                if(session.directory && Node.carrier(a)=="mobile" && CarrierDirectory.has("migu")){
+                if(session.directory && (Regional.migu(a) || (Node.carrier(a)=="mobile" && CarrierDirectory.has("migu")))){
                     val enabled=Regional.migu(a)
-                    entry("移动咪咕",R.drawable.ic_radio,tick=enabled){a.setMigu(!enabled)}
+                    entry("移动咪咕",R.drawable.ic_radio,tick=enabled,note=a.migu.note(),
+                        disabled=!enabled && a.migu.unavailable().isNotEmpty()){a.setMigu(!Regional.migu(a))}
+                    if(a.migu.canRetry())entry("重试咪咕",R.drawable.ic_refresh_cw){a.migu.refresh(true)}
                 }
                 entry("在线台标",R.drawable.ic_image,tick=a.logos,first=!alternate && !scope) { a.toggleLogos() }
                 entry("网络检测",R.drawable.ic_activity,Page.CHECKS)

@@ -223,6 +223,7 @@ object VsPanel {
         }
         override fun refresh(){state.version++}
         override fun showingRegion() = when (state.current.page) {
+            Page.MORE -> Regional.migu(state.a)
             Page.REGION, Page.PROVINCE, Page.CARRIER -> true
             else -> false
         }

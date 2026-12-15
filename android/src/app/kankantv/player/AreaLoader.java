@@ -55,6 +55,7 @@ final class AreaLoader {
     void cancel(){
         epoch++;
         a.cancelRegionLookup();
+        a.migu.cancel();
         if(prefetch!=null){prefetch.cancel(true);prefetch=null;}
         a.areaLoading=a.areaResolving=false;
         a.main.removeCallbacks(retry);
@@ -74,8 +75,10 @@ final class AreaLoader {
     void review(){
         if(!a.canView()||!a.autoOpen())return;
         if(!Objects.equals(observed,Node.viewNetwork(a))||observedVpn!=Node.vpn(a)){networkChanged();return;}
-        if(observed!=null && !a.areaLoading && !a.paused && !a.buffering &&
-                SystemClock.elapsedRealtime()>=nextReview)refresh(false);
+        if(observed!=null && !a.areaLoading && !a.paused && !a.buffering){
+            if(SystemClock.elapsedRealtime()>=nextReview)refresh(false);
+            else a.migu.review();
+        }
     }
     void networkChanged(){
         if(!a.canView())return;
@@ -213,7 +216,11 @@ final class AreaLoader {
                 }
             }
             if(!valid.valid())return;
-            String result=vpn?"VPN 已连接，使用全国频道。":local?Regional.refresh(a,n,force,id->a.readRegionalList(n,id),valid):
+            // Do not hold local or national startup behind an optional network request.
+            if(local && !vpn && Regional.migu(a))a.main.post(()->{
+                if(valid.valid() && a.canView())a.migu.refresh(force);
+            });
+            String result=vpn?"VPN 已连接，使用全国频道。":local?Regional.refresh(a,n,force,id->a.readRegionalList(n,id),valid,false):
                 (AppConfig.directory(a)&&"all".equals(profile)?"未能确定地区，请手动选择省份与运营商。":"");
             // Do not hold the first tune behind national lists, guide data or quality scores.
             if(awaiting && local && valid.valid()){
@@ -227,6 +234,7 @@ final class AreaLoader {
             if((!force||"custom".equals(profile))&&valid.valid())OfficialBlocklist.refresh(a,n,valid);
             if(!valid.valid())return;
             long policy=OfficialBlocklist.version();
+            int supplement=a.migu.version();
             List<PersonalFeeds.Item> personal=PersonalFeeds.items(a);
             String primary=PersonalLineup.primary(a,personal);
             List<ChannelGuide.Channel> fresh=ChannelGuide.load(a);
@@ -234,7 +242,7 @@ final class AreaLoader {
                 if(!valid.valid()||!a.canView())return;
                 // A subscription edit can commit between loading the region and the UI handoff.
                 a.acceptCatalog(personal==PersonalFeeds.items(a) && primary.equals(PersonalLineup.primary(a,personal))
-                        && policy==OfficialBlocklist.version()?fresh:ChannelGuide.load(a));
+                        && policy==OfficialBlocklist.version() && supplement==a.migu.version()?fresh:ChannelGuide.load(a));
                 if(result.contains("未取得")||result.contains("暂不可用")||result.contains("失败"))
                     nextReview=SystemClock.elapsedRealtime()+900000L;
                 status(false,result);
