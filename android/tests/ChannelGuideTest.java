@@ -135,8 +135,14 @@ public class ChannelGuideTest {
             ChannelGuide.toggleFavorite(context,publicRow);
             HiddenChannels.hide(context,publicRow);
             Node.prefs(context).edit().putString("lastStation",publicRow.id).apply();
+            save(line("城市","新闻","legacy"));
+            ChannelGuide.Channel legacy=StationNumbers.assign(context,ChannelGuide.load(context)).get(0);
+            assertFalse(legacy.matchesId(publicRow.id));
+            assertFalse(HiddenChannels.contains(context,legacy.id));
             Lists.saveExtra(context,("#EXTM3U\n"+line("城市","新闻","local")).getBytes(StandardCharsets.UTF_8));
             ChannelGuide.Channel own=StationNumbers.assign(context,ChannelGuide.load(context)).get(0);
+            assertEquals(legacy.id,own.id);
+            assertEquals(legacy.number,own.number);
             assertFalse(publicRow.id.equals(own.id));
             assertFalse(own.matchesId(publicRow.id));
             assertFalse(HiddenChannels.contains(context,own.id));

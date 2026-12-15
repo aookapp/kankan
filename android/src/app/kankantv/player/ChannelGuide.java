@@ -123,7 +123,8 @@ public final class ChannelGuide {
             managed=!personal && anchorOrder(owner)<4;
             // Unrelated regional catalogues can reuse an identical group and title.
             // Keep numbering independent of whichever source happens to rank first.
-            String scope=fileStation!=null?"extra":personal?"personal":anchorOrder(owner)<2?"publisher":owner.feed;
+            String scope=fileStation!=null || imported(owner) ? "extra" :
+                    personal ? "personal" : anchorOrder(owner)<2 ? "publisher" : owner.feed;
             numberKey=channelId(scope+":"+identity(owner));
             mergedPersonal=fileStation==null?null:channelId(personalIdentity(first));
             // Keep an existing slot across transitions between the file and a saved
@@ -402,6 +403,12 @@ public final class ChannelGuide {
 
     // Preserve the existing public channel's label, group and ID, regardless of
     // which URL currently ranks first. User imports are not alias authorities.
+    private static boolean imported(Catalog.Entry e) {
+        // The older manual picker stored a user file under local-<region>-<carrier>.
+        // Only downloaded operator lists have an operator identity.
+        return e.operator==null && ("extra".equals(e.feed) || (e.feed!=null && e.feed.startsWith("local-")));
+    }
+
     private static int anchorOrder(Catalog.Entry e){
         if("hn".equals(e.feed))return 0;
         if("cn".equals(e.feed))return 1;
@@ -529,8 +536,9 @@ public final class ChannelGuide {
             }
             List<Catalog.Entry> extra=supplements.get(item.getKey());
             if(extra!=null)item.getValue().addAll(extra);
-            String identity="extra".equals(item.getValue().get(0).feed)?filePrefix+item.getKey():item.getKey();
-            published.add(ranking.sort(new Channel(identity,item.getValue(),false,aliases.get(item.getKey()))));
+            Catalog.Entry first=item.getValue().get(0);
+            String key=imported(first) && !filePrefix.isEmpty() ? filePrefix+identity(first) : item.getKey();
+            published.add(ranking.sort(new Channel(key,item.getValue(),false,aliases.get(item.getKey()))));
         }
         List<Channel> channels=new ArrayList<>(grouped.size()+mine.size());
         if(!subscriptionFirst)channels.addAll(published);
