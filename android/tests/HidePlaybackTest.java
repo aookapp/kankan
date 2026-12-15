@@ -133,6 +133,8 @@ public class HidePlaybackTest {
         shadowOf(Looper.getMainLooper()).idleFor(3100,TimeUnit.MILLISECONDS);
         assertEquals(1,a.plays.size());
         key(KeyEvent.KEYCODE_2);key(KeyEvent.KEYCODE_ENTER);
+        assertEquals(first.id,a.channel.id);assertEquals(1,a.plays.size());
+        key(KeyEvent.KEYCODE_3);key(KeyEvent.KEYCODE_ENTER);
         assertEquals(third.id,a.channel.id);
         key(KeyEvent.KEYCODE_CHANNEL_UP);assertEquals(last.id,a.channel.id);
         key(KeyEvent.KEYCODE_CHANNEL_DOWN);assertEquals(third.id,a.channel.id);

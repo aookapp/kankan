@@ -2,12 +2,16 @@ package app.kankantv.player;
 
 import android.content.Context;
 import android.content.ContextWrapper;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.zip.CRC32;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -104,11 +108,80 @@ public class PersonalFeedsTest {
         assertEquals(2,channels.size());
         assertEquals("体育",channels.get(0).name);
         assertEquals("新闻,高清",channels.get(1).name);
-        assertEquals("#EXTINF:-1 group-title=\"我的频道\",新闻,高清",channels.get(1).info);
+        assertEquals("#EXTINF:-1 group-title=\"央视\",新闻,高清",channels.get(1).info);
         PersonalFeeds.remove(app,live.id);
         assertEquals("同一地址",PersonalFeeds.playback(app).get(0).name);
         assertThrows(PersonalFeeds.Error.class,()->PersonalFeeds.save(app,null,"Duplicate",
                 "https://EXAMPLE.ORG:443/list.m3u",true,playlist("Other",LIVE)));
+    }
+
+    private File localFile() {
+        return new File(app.getNoBackupFilesDir(),"personal-feeds.bin");
+    }
+
+    // Force a disk decode with an unchanged payload, as after a process restart.
+    private List<Catalog.Entry> reopen() {
+        File file=localFile();
+        assertTrue(file.setLastModified(file.lastModified()-5000));
+        return PersonalFeeds.playback(app);
+    }
+
+    @Test public void groupsAndOptionalNumbersSurviveRenameReloadAndFailedRefresh() throws Exception {
+        String text="#EXTM3U\n"
+                +"#EXTINF:-1 tvg-id=\"drop\" tvg-logo=\"https://example.org/x\" group-title=\"  央视, 高清  \" tvg-chno=\"7\",新闻\n"
+                +"#EXTVLCOPT:http-user-agent=Other\n"+LIVE+"\n"
+                +"#EXTINF:-1 tvg-chno=\"9999\",城市\n#EXTGRP:河南频道\nhttps://example.org/city\n"
+                +"#EXTINF:-1 tvg-chno=\"10000\",其它\nhttps://example.org/more\n"
+                +"#EXTINF:-1 group-title=\"错\u202e组\",安全\nhttps://example.org/safe\n"
+                +"#EXTINF:-1 group-title=\"A=attribute\" tvg-chno=\"0\",零\nhttps://example.org/zero\n";
+        PersonalFeeds.Item item=PersonalFeeds.save(app,null,"来源",FEED,true,text.getBytes(StandardCharsets.UTF_8));
+        PersonalFeeds.Item renamed=PersonalFeeds.save(app,item.id,"新名称",FEED,true,null);
+        byte[] saved=Files.readAllBytes(localFile().toPath());
+        assertThrows(PersonalFeeds.Error.class,()->PersonalFeeds.refresh(app,renamed,new byte[0]));
+        assertArrayEquals(saved,Files.readAllBytes(localFile().toPath()));
+        List<Catalog.Entry> channels=reopen();
+        assertEquals(5,channels.size());
+        assertEquals("#EXTINF:-1 group-title=\"央视, 高清\" tvg-chno=\"7\",新闻",channels.get(0).info);
+        assertEquals("河南频道",channels.get(1).group);
+        assertEquals(7,Catalog.channelNumber(channels.get(0)));
+        assertEquals(9999,Catalog.channelNumber(channels.get(1)));
+        for(int i=2;i<channels.size();i++) {
+            assertEquals(PersonalFeeds.GROUP,channels.get(i).group);
+            assertEquals(0,Catalog.channelNumber(channels.get(i)));
+        }
+        assertEquals("新名称",PersonalFeeds.items(app).get(0).name);
+        assertTrue(PersonalFeeds.refresh(app,renamed,playlist("更新",LIVE)));
+        List<Catalog.Entry> changed=reopen();
+        assertEquals(1,changed.size());
+        assertEquals("External",changed.get(0).group);
+        assertEquals(0,Catalog.channelNumber(changed.get(0)));
+    }
+
+    @Test public void versionOneIsReadWithoutRewriteAndUpgradesOnSuccessfulEdit() throws Exception {
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        try(DataOutputStream out=new DataOutputStream(bytes)) {
+            out.writeInt(0x4b504601);out.writeInt(1);
+            out.writeUTF("legacy");out.writeUTF("旧订阅");out.writeUTF(FEED);
+            out.writeLong(12L);out.writeInt(1);out.writeUTF("旧频道");out.writeUTF(LIVE);
+            CRC32 crc=new CRC32();crc.update(bytes.toByteArray());
+            out.writeInt((int)crc.getValue());
+        }
+        Files.write(localFile().toPath(),bytes.toByteArray());
+        assertFalse(PersonalFeeds.damaged(app));
+        assertEquals("legacy",PersonalFeeds.items(app).get(0).id);
+        Catalog.Entry old=PersonalFeeds.playback(app).get(0);
+        assertEquals(PersonalFeeds.GROUP,old.group);
+        assertEquals(0,Catalog.channelNumber(old));
+        assertArrayEquals(bytes.toByteArray(),Files.readAllBytes(localFile().toPath()));
+        PersonalFeeds.save(app,null,"增加",FEED+"?new",true,playlist("新频道","https://example.org/new"));
+        assertEquals(0x4b504602,ByteBuffer.wrap(Files.readAllBytes(localFile().toPath())).getInt());
+        List<Catalog.Entry> channels=reopen();
+        assertEquals(2,channels.size());
+        assertEquals(old.id,channels.get(0).id);
+        assertEquals("旧频道",channels.get(0).name);
+        assertEquals("我的频道",channels.get(0).group);
+        assertEquals("External",channels.get(1).group);
+        assertEquals(0,backups().length);
     }
 
     @Test public void renameReusesOnlyMatchingSourceAndOldDownloadsCannotOverwriteChanges() throws Exception {

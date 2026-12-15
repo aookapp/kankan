@@ -167,6 +167,7 @@ internal fun MenuContent(session: PanelSession, route: Route, revision: Int, com
                 if (!compact) DividerLine()
                 entry("设置",R.drawable.ic_settings,Page.SETTINGS,detail=if(a.updates.offered()) "有新版本" else "")
                 pictureEntry()
+                if(channel!=null) ReturnToLiveRow(session,route,auto("回到看电视",false))
                 if(!a.simple)entry("数字选台",R.drawable.ic_dial,Page.DIAL)
                 val stationId=channel?.id
                 if(channel!=null&&channel.id==stationId)entry("屏蔽本台",R.drawable.ic_hide,note=channel.name) {
@@ -185,6 +186,7 @@ internal fun MenuContent(session: PanelSession, route: Route, revision: Int, com
                     R.drawable.ic_smartphone){a.pairPhone()}
                 pictureEntry()
                 entry("更多设置",R.drawable.ic_settings,Page.MORE)
+                entry("帮爸妈设置",R.drawable.ic_accessibility,Page.FAMILY)
                 entry("我的频道",R.drawable.ic_list_plus,Page.PERSONAL)
                 val hidden=remember(revision){HiddenChannels.items(a).size}
                 entry("已屏蔽频道",R.drawable.ic_hide,Page.HIDDEN,detail=if(hidden>0) hidden.toString() else "")
@@ -334,6 +336,7 @@ internal fun MenuContent(session: PanelSession, route: Route, revision: Int, com
             Page.ABOUT -> {
                 val version = remember { a.packageManager.getPackageInfo(a.packageName,0).versionName }
                 Detail(session.appName + "  " + version)
+                Detail("播放器免费使用，无需购买会员或激活码。")
                 if(a.updates.enabled())entry("检查更新",R.drawable.ic_refresh_cw,Page.UPDATE,
                     detail=if(a.updates.offered()) "有新版本" else "",first=true) {
                     session.push(Page.UPDATE)
@@ -444,10 +447,10 @@ internal fun ChannelSearch(session: PanelSession, route: Route, revision: Int) {
         val visible=session.channels
         val typed=route.search.trim()
         val number=typed.takeIf {it.length in 1..4&&it.all {d->d in '0'..'9'}}?.toIntOrNull()
-        val exact=number?.let { visible.getOrNull(it-1) }
+        val exact=number?.let { StationNumbers.find(visible,it) }
         val byName=ChannelGuide.filter(session.a,visible,"",typed,false)
         if(exact==null) byName else listOf(exact)+byName.filterNot {it.id==exact.id}
     }
     if(matches.isEmpty())Detail("没有匹配的频道，试试台号或分组名。")
-    else key(route.search) { LeanbackClassicPanelIptvList(session,route,matches,false,revision) }
+    else key(route.search) { LeanbackClassicPanelIptvList(session,route,matches,false,revision,nameScope=session.channels) }
 }

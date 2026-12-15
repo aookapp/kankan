@@ -56,6 +56,226 @@ public class ChannelGuideTest {
         assertNull(ChannelGuide.commonName("CCTV18"));
     }
 
+    private List<ChannelGuide.Channel> managed(String text) throws Exception {
+        Lists.put(context,"cn",("#EXTM3U\n"+text).getBytes(StandardCharsets.UTF_8));
+        Node.prefs(context).edit().putString("profile","cn").commit();
+        return StationNumbers.assign(context,ChannelGuide.load(context));
+    }
+
+    @Test public void onlyReviewedSimulcastsShareOneNumberAndPreserveOldPreferences() throws Exception {
+        String base=line("央视","CCTV-16","hd");
+        String variant=line("超清","CCTV16-4K","uhd").replace(" group-title=", " kankan-simulcast=\"cctv16\" group-title=");
+        ChannelGuide.Channel initial=managed(variant).get(0);
+        assertEquals(16,initial.number);
+        ChannelGuide.toggleFavorite(context,initial);
+        List<ChannelGuide.Channel> all=managed(base+variant);
+        assertEquals(1,all.size());
+        assertEquals("CCTV-16",all.get(0).name);
+        assertEquals(2,all.get(0).sources.size());
+        assertEquals(16,StationNumbers.number(all,initial));
+        assertTrue(all.get(0).matchesId(initial.id));
+        assertTrue(ChannelGuide.favorite(context,all.get(0)));
+        assertEquals(16,managed(variant+base).get(0).number);
+        save(base+variant);
+        assertEquals(2,ChannelGuide.load(context).size());
+    }
+
+    @Test public void qualityNamesOrGuideHintsAloneAreNotProofOfASimulcast() throws Exception {
+        String base=line("央视","CCTV16","hd");
+        String variant=line("超清","CCTV-16 4K","other");
+        assertNull(ChannelGuide.commonName("CCTV16-4K"));
+        for(String attrs:new String[]{"", " tvg-id=\"cctv16\"",
+                " kankan-simulcast=\"cctv4\"", " kankan-simulcast=\"cctv16\" kankan-simulcast=\"cctv16\"",
+                " tvg-name=\"kankan-simulcast=cctv16\""}){
+            List<ChannelGuide.Channel> all=managed(base+variant.replace(" group-title=",attrs+" group-title="));
+            assertEquals(2,all.size());
+            assertEquals(16,all.get(0).number);
+            assertEquals(1,all.get(0).sources.size());
+            assertTrue(all.get(1).number>=101);
+        }
+        String independent=line("独立频道","CCTV4K","other").replace(" group-title=", " kankan-simulcast=\"cctv16\" group-title=");
+        List<ChannelGuide.Channel> all=managed(base+independent);
+        assertEquals(2,all.size());
+        assertEquals(19,all.get(1).number);
+    }
+
+    @Test public void conflictingNetworkGroupsKeepIndependentNumbers() throws Exception {
+        String x=line("央视","CCTV5","sports"), y=line("第二组","CCTV5","another");
+        ChannelGuide.Channel first=managed(y).get(0);
+        List<ChannelGuide.Channel> groups=managed(x+y);
+        assertEquals(2,groups.size());
+        assertEquals(5,StationNumbers.number(groups,first));
+        assertEquals("第二组",StationNumbers.find(groups,5).group);
+        ChannelGuide.Channel extended=groups.get(1);
+        assertTrue(extended.number>=101);
+        List<ChannelGuide.Channel> isolated=managed(x);
+        assertEquals(extended.number,isolated.get(0).number);
+        assertNull(StationNumbers.find(isolated,5));
+    }
+
+    @Test public void reviewedRegionalUhdVariantRequiresACompatibleOfficialName() throws Exception {
+        String base=line("卫视","河南卫视","ordinary");
+        String reviewed=line("超清","河南卫视（4K）","reviewed")
+                .replace(" group-title=", " kankan-simulcast=\"河南卫视\" group-title=");
+        List<ChannelGuide.Channel> together=managed(reviewed+base);
+        assertEquals(1,together.size());
+        assertEquals(2,together.get(0).sources.size());
+        assertEquals(36,together.get(0).number);
+        assertEquals(2,managed(base+reviewed.replace("河南卫视（4K）","河北卫视（4K）")).size());
+    }
+
+    @Test public void switchingBetweenPublisherAndExternalFileKeepsPreferencesSeparate() throws Exception {
+        AppConfig original=ReflectionHelpers.getStaticField(AppConfig.class,"loaded");
+        java.lang.reflect.Constructor<AppConfig> constructor=AppConfig.class.getDeclaredConstructor(JSONObject.class);
+        constructor.setAccessible(true);
+        try{
+            ReflectionHelpers.setStaticField(AppConfig.class,"loaded",constructor.newInstance(
+                    new JSONObject().put("subscriptionBase","https://example.org")));
+            ChannelGuide.Channel publicRow=managed(line("城市","新闻","national")).get(0);
+            ChannelGuide.toggleFavorite(context,publicRow);
+            HiddenChannels.hide(context,publicRow);
+            Node.prefs(context).edit().putString("lastStation",publicRow.id).apply();
+            Lists.saveExtra(context,("#EXTM3U\n"+line("城市","新闻","local")).getBytes(StandardCharsets.UTF_8));
+            ChannelGuide.Channel own=StationNumbers.assign(context,ChannelGuide.load(context)).get(0);
+            assertFalse(publicRow.id.equals(own.id));
+            assertFalse(own.matchesId(publicRow.id));
+            assertFalse(HiddenChannels.contains(context,own.id));
+            assertFalse(ChannelGuide.favorite(context,own));
+            PersonalFeeds.save(context,null,"本地订阅","https://example.org/sub.m3u",true,
+                    ("#EXTM3U\n"+line("城市","新闻","backup")).getBytes(StandardCharsets.UTF_8));
+            ChannelGuide.Channel merged=StationNumbers.assign(context,ChannelGuide.load(context)).get(0);
+            assertEquals(2,merged.sources.size());
+            assertEquals(own.id,merged.id);
+            assertFalse(merged.matchesId(publicRow.id));
+            assertFalse(ChannelGuide.favorite(context,merged));
+            assertEquals(publicRow.id,Node.prefs(context).getString("lastStation",""));
+            Node.prefs(context).edit().putString("profile","cn").apply();
+            ChannelGuide.Channel again=PlaybackRefresh.find(ChannelGuide.load(context),publicRow.id);
+            assertNotNull(again);
+            assertTrue(ChannelGuide.favorite(context,again));
+            assertTrue(HiddenChannels.contains(context,again.id));
+        }finally{ ReflectionHelpers.setStaticField(AppConfig.class,"loaded",original); }
+    }
+
+    @Test public void personalStateDoesNotResetWhenLeavingTheImportedFileProfile() throws Exception {
+        AppConfig original=ReflectionHelpers.getStaticField(AppConfig.class,"loaded");
+        java.lang.reflect.Constructor<AppConfig> constructor=AppConfig.class.getDeclaredConstructor(JSONObject.class);
+        constructor.setAccessible(true);
+        try{
+            ReflectionHelpers.setStaticField(AppConfig.class,"loaded",constructor.newInstance(
+                    new JSONObject().put("subscriptionBase","https://example.org")));
+            ChannelGuide.Channel publisher=managed(line("纪实","节目","publisher")).get(0);
+            String row=line("纪实","节目","custom").replace(" group-title="," tvg-chno=\"6010\" group-title=");
+            PersonalFeeds.save(context,null,"自选","https://example.org/list.m3u",true,
+                    ("#EXTM3U\n"+row).getBytes(StandardCharsets.UTF_8));
+            ChannelGuide.Channel sub=StationNumbers.find(StationNumbers.assign(context,ChannelGuide.load(context)),6010);
+            assertNotNull(sub);
+            HiddenChannels.hide(context,sub);
+            ChannelGuide.toggleFavorite(context,sub);
+            Lists.saveExtra(context,("#EXTM3U\n"+line("纪实","节目","file")).getBytes(StandardCharsets.UTF_8));
+            ChannelGuide.Channel joined=StationNumbers.find(StationNumbers.assign(context,ChannelGuide.load(context)),6010);
+            assertNotNull(joined);
+            assertEquals(2,joined.sources.size());
+            assertTrue(HiddenChannels.contains(context,joined.id));
+            Node.prefs(context).edit().putString("profile","cn").apply();
+            List<ChannelGuide.Channel> back=StationNumbers.assign(context,ChannelGuide.load(context));
+            assertEquals(2,back.size());
+            ChannelGuide.Channel personal=StationNumbers.find(back,6010);
+            assertNotNull(personal);
+            assertEquals(joined.id,personal.id);
+            assertEquals(1,personal.sources.size());
+            assertEquals("https://example.org/custom",personal.sources.get(0).url);
+            assertTrue(HiddenChannels.contains(context,personal.id));
+            assertTrue(ChannelGuide.favorite(context,personal));
+            assertEquals(1,HiddenChannels.visible(context,back).size());
+            assertEquals(publisher.id,HiddenChannels.visible(context,back).get(0).id);
+            assertFalse(ChannelGuide.favorite(context,publisher));
+        }finally{ ReflectionHelpers.setStaticField(AppConfig.class,"loaded",original); }
+    }
+
+    @Test public void extraAndSubscriptionMatchExactLabelOnlyAndRetainTheExistingFileIdentity() throws Exception {
+        String file=line("北方","综合","shared")+line("北方","综合","fromfile");
+        Lists.saveExtra(context,("#EXTM3U\n"+file).getBytes(StandardCharsets.UTF_8));
+        ChannelGuide.Channel standalone=StationNumbers.assign(context,ChannelGuide.load(context)).get(0);
+        ChannelGuide.toggleFavorite(context,standalone);
+        String subscription=line("北方","综合","shared")+line("北方","综合","fromsub")+line("南方","综合","other");
+        PersonalFeeds.Item item=PersonalFeeds.save(context,null,"样例","https://example.org/mine.m3u",true,
+                ("#EXTM3U\n"+subscription).getBytes(StandardCharsets.UTF_8));
+        List<ChannelGuide.Channel> combined=StationNumbers.assign(context,ChannelGuide.load(context));
+        assertEquals(2,combined.size());
+        ChannelGuide.Channel merged=combined.get(0);
+        assertEquals(standalone.id,merged.id);
+        assertEquals(standalone.number,merged.number);
+        assertEquals(3,merged.sources.size());
+        assertTrue(merged.personal);
+        assertFalse(merged.managed);
+        assertTrue(ChannelGuide.favorite(context,merged));
+        assertFalse(ChannelGuide.favorite(context,combined.get(1)));
+        assertEquals("extra.",ChannelGuide.sourceScope(merged.sources.get(0)));
+        assertEquals("personal.",ChannelGuide.sourceScope(merged.sources.get(2)));
+        assertTrue(PersonalLineup.select(context,item.id));
+        ChannelGuide.Channel changed=StationNumbers.assign(context,ChannelGuide.load(context)).get(0);
+        assertEquals(merged.id,changed.id);
+        assertEquals("personal.",ChannelGuide.sourceScope(changed.sources.get(0)));
+        assertEquals("extra.",ChannelGuide.sourceScope(changed.sources.get(2)));
+        assertEquals(merged.number,changed.number);
+    }
+
+    @Test public void aNewExtraFilePreservesExistingSubscriptionNumbersAndHiddenState() throws Exception {
+        Node.prefs(context).edit().putString("profile","extra").commit();
+        String row=line("纪实","节目","sub").replace(" group-title="," tvg-chno=\"366\" group-title=");
+        PersonalFeeds.save(context,null,"样例","https://example.org/s.m3u",true,
+                ("#EXTM3U\n"+row).getBytes(StandardCharsets.UTF_8));
+        ChannelGuide.Channel old=StationNumbers.assign(context,ChannelGuide.load(context)).get(0);
+        assertEquals(366,old.number);
+        ChannelGuide.toggleFavorite(context,old);
+        HiddenChannels.hide(context,old);
+        String file=line("纪实","节目","file").replace(" group-title="," tvg-chno=\"43\" group-title=");
+        Lists.saveExtra(context,("#EXTM3U\n"+file).getBytes(StandardCharsets.UTF_8));
+        List<ChannelGuide.Channel> merged=StationNumbers.assign(context,ChannelGuide.load(context));
+        assertEquals(1,merged.size());
+        assertTrue(HiddenChannels.visible(context,merged).isEmpty());
+        assertEquals(366,merged.get(0).number);
+        assertTrue(ChannelGuide.favorite(context,merged.get(0)));
+        assertTrue(merged.get(0).matchesId(old.id));
+        assertEquals(2,merged.get(0).sources.size());
+        // Replacing the file removes only its own URL. The surviving subscription
+        // keeps the previously accepted paired identity and its display settings.
+        Lists.saveExtra(context,("#EXTM3U\n"+line("纪实","别台","other")).getBytes(StandardCharsets.UTF_8));
+        List<ChannelGuide.Channel> after=StationNumbers.assign(context,ChannelGuide.load(context));
+        ChannelGuide.Channel kept=StationNumbers.find(after,366);
+        assertNotNull(kept);
+        assertEquals(merged.get(0).id,kept.id);
+        assertEquals(1,kept.sources.size());
+        assertEquals("personal.",ChannelGuide.sourceScope(kept.sources.get(0)));
+        assertTrue(ChannelGuide.favorite(context,kept));
+        assertTrue(HiddenChannels.contains(context,kept.id));
+        assertEquals(1,HiddenChannels.visible(context,after).size());
+    }
+
+    @Test public void unrelatedFileAndPersonalReservationsBeforeJoiningAreNeverOverwritten() throws Exception {
+        String local=line("纪录","节目","local").replace(" group-title="," tvg-chno=\"101\" group-title=");
+        String remote=line("纪录","节目","remote").replace(" group-title="," tvg-chno=\"303\" group-title=");
+        byte[] withFile=("#EXTM3U\n"+local).getBytes(StandardCharsets.UTF_8);
+        byte[] noFile=("#EXTM3U\n"+line("纪录","其它","other")).getBytes(StandardCharsets.UTF_8);
+        Lists.saveExtra(context,withFile);
+        String fileId=StationNumbers.find(StationNumbers.assign(context,ChannelGuide.load(context)),101).id;
+        Lists.saveExtra(context,noFile);
+        PersonalFeeds.save(context,null,"样例","https://example.org/list.m3u",true,
+                ("#EXTM3U\n"+remote).getBytes(StandardCharsets.UTF_8));
+        List<ChannelGuide.Channel> separate=StationNumbers.assign(context,ChannelGuide.load(context));
+        String personalId=StationNumbers.find(separate,303).id;
+        assertNotEquals(fileId,personalId);
+        Lists.saveExtra(context,withFile);
+        List<ChannelGuide.Channel> merged=StationNumbers.assign(context,ChannelGuide.load(context));
+        assertEquals(1,merged.size());
+        assertEquals(fileId,StationNumbers.find(merged,101).id);
+        Lists.saveExtra(context,noFile);
+        List<ChannelGuide.Channel> separateAgain=StationNumbers.assign(context,ChannelGuide.load(context));
+        assertEquals(personalId,StationNumbers.find(separateAgain,303).id);
+        assertNull(StationNumbers.find(separateAgain,101));
+    }
+
     @Test public void groupSearchAndLocalFavoritesSurviveReplacingSources() throws Exception {
         save(line("央视", "CCTV-5+", "sport") + line("高清", "CCTV-5+", "alternate")
                 + line("央视", "CCTV-5+", "sport2") + line("", "新闻", "news"));

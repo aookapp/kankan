@@ -14,9 +14,21 @@ import app.kankantv.player.*
 import app.kankantv.player.R
 import app.kankantv.player.ChannelGuide.Channel
 
+private fun namesInMultipleGroups(channels: List<Channel>): Set<String> {
+    val firstGroup = mutableMapOf<String, String>()
+    val duplicates = mutableSetOf<String>()
+    for (channel in channels) {
+        val name = channel.name.trim().lowercase()
+        if (firstGroup.getOrPut(name) { channel.group } != channel.group) duplicates.add(name)
+    }
+    return duplicates
+}
+
 @Composable
 internal fun LeanbackClassicPanelIptvList(session: PanelSession, route: Route, members: List<Channel>,
-                                          initial: Boolean, revision: Int, entered: () -> Unit = {}) {
+                                          initial: Boolean, revision: Int,
+                                          nameScope: List<Channel> = members, entered: () -> Unit = {}) {
+    val duplicates = remember(nameScope) { namesInMultipleGroups(nameScope) }
     val target = remember {
         val last = route.station.ifBlank { session.station?.id.orEmpty() }
         members.firstOrNull { it.id==last }?.id ?: members.first().id
@@ -33,7 +45,6 @@ internal fun LeanbackClassicPanelIptvList(session: PanelSession, route: Route, m
             list.scrollToItem((index - 1).coerceAtLeast(0))
         if (index < 0 || !session.tv) route.followStation = ""
     }
-    val positions = remember(revision) {session.channels.withIndex().associate { it.value.id to it.index+1 }}
     LazyColumn(Modifier.fillMaxSize().listThumb(list),list,contentPadding=PaddingValues(vertical=3.dp),
         verticalArrangement=Arrangement.spacedBy(3.dp)) {
         itemsIndexed(members, key={ _,it -> it.id }) { index,ch ->
@@ -43,19 +54,25 @@ internal fun LeanbackClassicPanelIptvList(session: PanelSession, route: Route, m
             val saved = session.favorite(ch)
             val programme = session.guide?.let { it.now(ch.guideName(it)) }.orEmpty()
             val easy=session.simple
-            val number=positions[ch.id] ?: return@itemsIndexed
+            val number=ch.number
             val status = when(state) {
                 PanelSession.StationState.BUFFERING, PanelSession.StationState.PAUSED,
                 PanelSession.StationState.WAITING, PanelSession.StationState.ENDED -> state.label
                 PanelSession.StationState.FAILED -> if (session.tv) "按确认键重试" else "轻点重试"
                 else -> ""
             }
-            val secondary=programme.ifEmpty {
-                if(easy || route.page==Page.SEARCH || LocalDensity.current.fontScale>1.3f) ch.group else ""
+            val needsGroup = duplicates.isNotEmpty() && ch.name.trim().lowercase() in duplicates
+            val showGroup = needsGroup || (programme.isBlank() &&
+                (easy || route.page==Page.SEARCH || LocalDensity.current.fontScale>1.3f))
+            val secondary = when {
+                needsGroup && programme.isNotBlank() -> ch.group + " · " + programme
+                showGroup -> ch.group
+                else -> programme
             }
             val retry = state == PanelSession.StationState.FAILED || state == PanelSession.StationState.WAITING
-            val spoken="第 "+number+" 台，"+ch.name+(if(current)"，"+state.label else "")+
-                (if(saved)"，已收藏" else "")+(if(secondary.isNotBlank())"，"+secondary else "")+
+            val spoken=(if(number>0) "第 "+number+" 台，" else "")+ch.name+
+                (if(showGroup)"，分组，"+ch.group else "")+(if(current)"，"+state.label else "")+
+                (if(saved)"，已收藏" else "")+(if(programme.isNotBlank())"，"+programme else "")+
                 (if(!retry) "" else if(session.tv) "，按确认键重试" else "，轻点重试")
             SurfaceButton(
                 onClick={
@@ -76,7 +93,7 @@ internal fun LeanbackClassicPanelIptvList(session: PanelSession, route: Route, m
             ){ fg,light ->
                 Row(Modifier.fillMaxWidth().padding(horizontal=if(easy)14.dp else 10.dp,vertical=8.dp),
                     verticalAlignment=Alignment.CenterVertically) {
-                    val digits=number.toString()
+                    val digits=if (number>0) number.toString() else "—"
                     OneLine(digits,if(light) Ink else if(easy)Pearl else Accent,
                         if(easy) (if(digits.length>=4)20 else 25) else 16,true,
                         modifier=Modifier.widthIn(min=if(easy)38.dp else 23.dp))
@@ -84,8 +101,11 @@ internal fun LeanbackClassicPanelIptvList(session: PanelSession, route: Route, m
                     if(session.logos && !easy && LocalDensity.current.fontScale<=1.2f) StationArt(ch.name)
                     Column(Modifier.weight(1f)) {
                         OneLine(ch.name,fg,if(easy)22 else 16,easy||current||light)
+                        val detailColor=if(light)Color(0xff52545D) else Muted
+                        val detailSize=if(easy)17 else 13
+                        if (needsGroup && status.isNotEmpty()) OneLine(ch.group,detailColor,detailSize)
                         if(status.isNotEmpty() || secondary.isNotEmpty())
-                            OneLine(status.ifEmpty { secondary },if(light)Color(0xff52545D) else Muted,if(easy)17 else 13)
+                            OneLine(status.ifEmpty { secondary },detailColor,detailSize)
                     }
                     if (current || saved) {
                         Spacer(Modifier.width(5.dp))

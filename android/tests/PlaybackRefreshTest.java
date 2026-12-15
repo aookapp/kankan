@@ -115,7 +115,9 @@ public class PlaybackRefreshTest {
             LiveSession original=a.session;
             a.incoming=list("CAB",2);a.next();
             assertSame(original,a.session);assertEquals(0,a.releases);
-            assertEquals("A",a.channel.name);assertEquals("C",a.shown.get(0).name);
+            assertEquals("A",a.channel.name);assertEquals("A",a.shown.get(0).name);
+            assertEquals(101,a.stationNumber(a.channel));
+            assertEquals(102,a.stationNumber(b));
             a.choose(b);
             assertEquals(2,a.plays.size());assertTrue(a.plays.get(1).endsWith("/B2.m3u8"));
             a.onNewIntent(new Intent(Intent.ACTION_MAIN));a.next();
@@ -127,19 +129,57 @@ public class PlaybackRefreshTest {
         }
     }
 
+    private static void digits(Player player, int number) {
+        for (char c: Integer.toString(number).toCharArray()) {
+            int key = KeyEvent.KEYCODE_0 + c - '0';
+            assertTrue(player.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,key)));
+            player.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,key));
+        }
+    }
+
     @Test public void numberEntryIsBoundToTheOriginalStationNotTheUpdatedRow() {
         try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
             Player a=c.get();
-            a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_2));
+            digits(a,102);
             a.incoming=list("BCA",2);a.next();
             a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));
             assertEquals("B",a.channel.name);assertTrue(a.plays.get(1).endsWith("/B2.m3u8"));
-            a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_2));
+            LiveSession playing=a.session;
+            digits(a,102);
             a.acceptCatalog(channels("BAD",3));
+            assertSame(playing,a.session);assertEquals(2,a.plays.size());
+            a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));
+            assertSame(playing,a.session);assertEquals(2,a.plays.size());
+            digits(a,104);
+            a.acceptCatalog(channels("BAC",4));
+            assertNull(StationNumbers.find(a.shown,104));
             a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));
             assertEquals("B",a.channel.name);assertEquals(2,a.plays.size());
         }
     }
+    @Test public void removedNumberDoesNotSelectItsReplacementDuringRefresh() {
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();
+            ChannelGuide.Channel oldA=StationNumbers.find(a.shown,101);
+            ChannelGuide.Channel oldB=StationNumbers.find(a.shown,102);
+            digits(a,102);
+            a.incoming=list("ADC",2);a.next();
+            assertNull(PlaybackRefresh.matchVisible(a.shown,oldB));
+            assertSame(StationNumbers.find(a.shown,101),PlaybackRefresh.matchVisible(a.shown,oldA));
+            int before=a.plays.size();
+            a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));
+            assertEquals("A",a.channel.name);
+            assertEquals(before,a.plays.size());
+            assertNull(StationNumbers.find(a.shown,102));
+            assertEquals("D",StationNumbers.find(a.shown,104).name);
+            assertEquals(3,a.shown.size());
+            digits(a,104);
+            a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));
+            assertEquals("D",a.channel.name);
+            assertTrue(a.plays.get(before).endsWith("/D2.m3u8"));
+        }
+    }
+
     private java.util.List<ChannelGuide.Channel> channels(String order,int version){
         try{Lists.save(app,"cn",list(order,version),false);}
         catch(IOException impossible){throw new AssertionError(impossible);}
@@ -178,6 +218,8 @@ public class PlaybackRefreshTest {
             a.showChannels();
             a.incoming=list("BCA",2);a.next();
             assertEquals("B",a.shown.get(1).name);
+            assertTrue(a.handleTuneKey(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_1),true));
+            assertTrue(a.handleTuneKey(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_0),true));
             assertTrue(a.handleTuneKey(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_2),true));
             assertNull(a.chooser);
             a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));

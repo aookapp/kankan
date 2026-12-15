@@ -39,6 +39,7 @@ import static app.kankantv.player.PlayerStyle.dp;
 /** Temporary TV controller. The browser gets only display labels and list indices. */
 final class TvPairing {
     interface Listener {
+        ChannelGuide.Channel resolve(ChannelGuide.Channel item);
         void onSelect(ChannelGuide.Channel item);
         void onFavoritesChanged();
         void onImported();
@@ -315,7 +316,7 @@ final class TvPairing {
                 JSONArray rows = new JSONArray();
                 for (ChannelGuide.Channel ch : channels) {
                     rows.put(new JSONArray().put(label(ch.name)).put(label(ch.group))
-                            .put(ChannelGuide.favorite(activity, ch)));
+                            .put(ChannelGuide.favorite(activity, ch)).put(ch.number));
                 }
                 reply(out, 200, rows.toString(), false);
                 return;
@@ -358,13 +359,17 @@ final class TvPairing {
             ChannelGuide.Channel selected = channels.get(index);
             FutureTask<String> action = new FutureTask<>(() -> {
                 if (!active() || confirm != null) return "请先在电视上完成操作";
+                // A phone row references the original snapshot, never the same
+                // index in a newer playlist. Recheck both identity and visibility.
+                ChannelGuide.Channel visible = listener.resolve(selected);
+                if (visible == null) return "列表已更新，请重新连接电视";
                 if (r.path.equals("/select")) {
-                    listener.onSelect(selected);
-                    return "已切换至 " + label(selected.name);
+                    listener.onSelect(visible);
+                    return "已选择 " + label(visible.name);
                 }
                 boolean add = r.path.equals("/save");
-                if (ChannelGuide.favorite(activity, selected) != add) {
-                    ChannelGuide.toggleFavorite(activity, selected);
+                if (ChannelGuide.favorite(activity, visible) != add) {
+                    ChannelGuide.toggleFavorite(activity, visible);
                     listener.onFavoritesChanged();
                 }
                 return add ? "已收藏" : "已取消收藏";
@@ -376,7 +381,7 @@ final class TvPairing {
         String ask(byte[] data, int count) {
             if (!active() || Node.busy || confirm != null) return "电视正忙，请稍后再试";
             confirm = new AlertDialog.Builder(activity).setTitle("导入手机发送的列表？")
-                    .setMessage("共 " + count + " 个地址。确认后覆盖扩展列表并切换播放，河南和全国列表不变。")
+                    .setMessage("共 " + count + " 条线路。确认后替换原有导入列表，已保存的订阅不受影响。播放中会在换台时使用新列表。")
                     .setNegativeButton("取消", null)
                     .setPositiveButton("确认导入", (d,w) -> {
                         if (!active() || Node.busy) { tip("会话已结束或检测仍在进行"); return; }
@@ -532,7 +537,7 @@ final class TvPairing {
         "<label for=\"linkName\">名称</label><input id=\"linkName\" placeholder=\"频道或订阅名称\" autocomplete=\"off\" maxlength=\"60\" required>" +
         "<label for=\"linkUrl\">地址</label><input id=\"linkUrl\" type=\"url\" inputmode=\"url\" autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" placeholder=\"公网 HTTP 或 HTTPS 地址\" maxlength=\"2048\" required>" +
         "<section><button id=\"liveLink\">发送直播链接</button><button id=\"subscription\">发送 M3U 订阅</button></section></details>" +
-        "<details><summary>发送自有 M3U 至电视</summary><small>仅发送有权使用的列表，限 1 MiB。局域网 HTTP 明文传输，勿发送敏感链接。电视确认后替换扩展列表。</small>" +
+        "<details><summary>发送自有 M3U 至电视</summary><small>仅发送有权使用的列表，限 1 MiB。局域网 HTTP 明文传输，勿发送敏感链接。电视确认后替换原有导入列表，保留其他订阅。</small>" +
         "<input id=\"file\" aria-label=\"选择 M3U 播放列表\" type=\"file\" accept=\".m3u,.m3u8\"><button id=\"send\">发送并等待电视确认</button></details>" +
         "<main id=\"rows\"></main></div>" +
         "<script>" +
@@ -553,10 +558,10 @@ final class TvPairing {
         "function draw(){" +
         " const list=$('rows'), term=$('search').value.trim().toLowerCase();" +
         " list.textContent='';" +
-        " data.forEach(([name,group,star],i)=>{" +
-        "  if((favorites&&!star)||(!(name+' '+group).toLowerCase().includes(term)&&Number(term)!==i+1))return;" +
+        " data.forEach(([name,group,star,number],i)=>{" +
+        "  if((favorites&&!star)||(!(name+' '+group).toLowerCase().includes(term)&&!(number>0&&Number(term)===number)))return;" +
         "  const row=document.createElement('article'),watch=document.createElement('button'),sub=document.createElement('small'),save=document.createElement('button');" +
-        "  watch.textContent=(i+1)+'  '+name;sub.textContent=group;watch.appendChild(sub);" +
+        "  watch.textContent=(number>0?number+'  ':'')+name;sub.textContent=group;watch.appendChild(sub);" +
         "  watch.onclick=()=>run(async()=>say(await call('select',i)));" +
         "  save.textContent=star?'已收藏':'收藏';save.setAttribute('aria-pressed',String(star));save.setAttribute('aria-label',(star?'取消收藏':'收藏')+name);" +
         "  save.onclick=()=>run(async()=>{const result=await call(star?'remove':'save',i);say(result);if(result==='已收藏'||result==='已取消收藏'){data[i][2]=!star;draw()}});" +

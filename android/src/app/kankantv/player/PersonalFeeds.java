@@ -17,7 +17,7 @@ final class PersonalFeeds {
     static final String GROUP = "我的频道";
     static final int MAX_BYTES = 1024 * 1024;
     private static final int MAX_FILE = 2 * MAX_BYTES, MAX_ITEMS = 64, MAX_LINES = 2000;
-    private static final int MAGIC = 0x4b504601;
+    private static final int MAGIC_V1 = 0x4b504601, MAGIC = 0x4b504602;
     private static final Pattern HLS = Pattern.compile("(?im)^[ \\t]*#EXT-X-(STREAM-INF|TARGETDURATION|MEDIA-SEQUENCE|ENDLIST)\\b");
 
     private PersonalFeeds() {}
@@ -42,7 +42,7 @@ final class PersonalFeeds {
             this.url = url;
             this.updated = updated;
             StringBuilder direct = new StringBuilder();
-            append(direct, this.name, url);
+            append(direct, this.name, url, GROUP, 0);
             List<Catalog.Entry> source = Catalog.parse(direct.toString());
             if (source.size() != 1) throw new Error("请填写有效的公开 HTTP 或 HTTPS 地址");
             addressId = source.get(0).id;
@@ -62,14 +62,31 @@ final class PersonalFeeds {
         return value.trim();
     }
 
-    // Rebuild only the two permitted fields, dropping feed attributes and provider directives.
-    private static void append(StringBuilder text, String name, String url) throws Error {
+    // A group is display text, never an attribute fragment. A bad label cannot discard a good stream.
+    private static String groupName(String raw) {
+        if (raw == null || raw.length() > 128) return GROUP;
+        String label = raw.trim();
+        if (label.isEmpty() || label.codePointCount(0, label.length()) > 64) return GROUP;
+        boolean visible = false;
+        for (int i = 0; i < label.length();) {
+            int ch = label.codePointAt(i);
+            i += Character.charCount(ch);
+            if (Character.isLetterOrDigit(ch) || Character.getType(ch) == Character.OTHER_SYMBOL) visible = true;
+            else if (Character.getType(ch) != Character.NON_SPACING_MARK &&
+                    " _-—+＋·.,，、:：&/|()（）[]【】".indexOf(ch) < 0) return GROUP;
+        }
+        return visible ? label : GROUP;
+    }
+
+    // Only rebuild approved display metadata. Never replay provider directives or external assets.
+    private static void append(StringBuilder text, String name, String url, String group, int number) throws Error {
         String title = clean(name, 256);
         String address = clean(url, 8192);
         if (title.isEmpty() || !Catalog.isPublicUrl(address))
             throw new Error("仅支持公开的 HTTP 或 HTTPS 地址");
-        text.append("#EXTINF:-1 group-title=\"").append(GROUP).append("\",")
-                .append(title).append('\n').append(address).append('\n');
+        text.append("#EXTINF:-1 group-title=\"").append(groupName(group)).append('"');
+        if (number > 0 && number <= 9999) text.append(" tvg-chno=\"").append(number).append('"');
+        text.append(',').append(title).append('\n').append(address).append('\n');
     }
 
     private static List<Catalog.Entry> parse(byte[] bytes) throws Error {
@@ -95,8 +112,11 @@ final class PersonalFeeds {
         if (parsed.isEmpty()) throw new Error("订阅中没有可用的公开直播地址");
         if (parsed.size() > MAX_LINES) throw new Error("个人频道最多保存 2,000 条线路");
         StringBuilder cleaned = new StringBuilder();
-        for (Catalog.Entry entry : parsed) append(cleaned, entry.name, entry.url);
-        return Catalog.parse(cleaned.toString());
+        for (Catalog.Entry entry : parsed)
+            append(cleaned, entry.name, entry.url, entry.group, Catalog.channelNumber(entry));
+        List<Catalog.Entry> lines = Catalog.parse(cleaned.toString());
+        if (lines.size() != parsed.size()) throw new Error("未能完整读取订阅，原内容已保留");
+        return lines;
     }
 
     private static File file(Context c) throws IOException {
@@ -115,12 +135,15 @@ final class PersonalFeeds {
             length = file.length();
             modified = file.lastModified();
             items = Collections.unmodifiableList(all);
+            entries = combine(items);
+        }
+        static List<Catalog.Entry> combine(List<Item> all) {
             List<Catalog.Entry> lines = new ArrayList<>();
             Set<String> seen = new HashSet<>();
             for (Item item : all) for (Catalog.Entry line : item.lines) {
                 if (seen.add(line.id)) lines.add(line);
             }
-            entries = Collections.unmodifiableList(lines);
+            return Collections.unmodifiableList(lines);
         }
     }
 
@@ -163,7 +186,8 @@ final class PersonalFeeds {
         if ((int)check.getValue() != ByteBuffer.wrap(data).getInt(data.length - 4)) throw new IOException();
         List<Item> result = new ArrayList<>();
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data, 0, data.length - 4))) {
-            if (in.readInt() != MAGIC) throw new IOException();
+            int version = in.readInt();
+            if (version != MAGIC && version != MAGIC_V1) throw new IOException();
             int items = in.readInt(), total = 0;
             if (items < 0 || items > MAX_ITEMS) throw new IOException();
             for (int i = 0; i < items; i++) {
@@ -175,7 +199,14 @@ final class PersonalFeeds {
                 List<Catalog.Entry> lines = null;
                 if (count > 0) {
                     StringBuilder text = new StringBuilder();
-                    for (int n = 0; n < count; n++) append(text, in.readUTF(), in.readUTF());
+                    for (int n = 0; n < count; n++) {
+                        String title = in.readUTF(), address = in.readUTF();
+                        String group = version == MAGIC ? in.readUTF() : "";
+                        int number = version == MAGIC ? in.readUnsignedShort() : 0;
+                        if (number > 9999 || (!group.isEmpty() && !group.equals(groupName(group))))
+                            throw new IOException();
+                        append(text, title, address, group, number);
+                    }
                     lines = Catalog.parse(text.toString());
                     if (lines.size() != count) throw new IOException();
                 }
@@ -233,6 +264,8 @@ final class PersonalFeeds {
                 if (item.subscription) for (Catalog.Entry entry : item.lines) {
                     out.writeUTF(entry.name);
                     out.writeUTF(entry.url);
+                    out.writeUTF(GROUP.equals(entry.group) ? "" : entry.group);
+                    out.writeShort(Catalog.channelNumber(entry));
                 }
                 if (buffer.size() > MAX_FILE - 4) throw new Error("个人频道数据超过 2 MB，请先精简订阅");
             }
@@ -267,7 +300,11 @@ final class PersonalFeeds {
     }
 
     static List<Catalog.Entry> playback(Context c) {
-        try { return current(c).entries; }
+        try {
+            Snapshot data = current(c);
+            List<Item> lists = PersonalLineup.ordered(c, data.items);
+            return lists == data.items ? data.entries : Snapshot.combine(lists);
+        }
         catch (IOException | SecurityException ignored) { return Collections.emptyList(); }
     }
 

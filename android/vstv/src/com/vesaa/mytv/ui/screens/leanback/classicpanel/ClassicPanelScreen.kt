@@ -15,7 +15,6 @@ import com.vesaa.mytv.ui.screens.leanback.classicpanel.components.*
 @Composable
 internal fun LeanbackClassicPanelScreen(session: PanelSession, route: Route, revision: Int) {
     val channels = remember(revision) { session.channels }
-    val groups = remember(channels) { channels.groupBy { it.group } }
     if (channels.isEmpty()) {
         EmptyChannels(session,route)
         return
@@ -25,10 +24,11 @@ internal fun LeanbackClassicPanelScreen(session: PanelSession, route: Route, rev
         LeanbackClassicPanelIptvList(session,route,channels,true,revision)
         return
     }
+    val groups = remember(channels) { channels.groupBy { it.group } }
     val selected = route.group?.takeIf { it.isEmpty() || groups.containsKey(it) }
         ?: session.station?.group?.takeIf { it in groups } ?: groups.keys.first()
     val members = if (selected.isEmpty()) channels.filter(session::favorite) else groups[selected].orEmpty()
-    val names = listOf("") + groups.keys
+    val names = remember(groups) { listOf("") + groups.keys }
     // Consume entry focus once per page. Recreating the right list while
     // navigating over the original group must not pull focus off the left rail.
     val initial = remember { selected }
@@ -47,7 +47,9 @@ internal fun LeanbackClassicPanelScreen(session: PanelSession, route: Route, rev
                 if (members.isEmpty()) Detail("长按频道可加入收藏")
                 else key(selected) {
                     LeanbackClassicPanelIptvList(session,route,members,
-                        entering && !restoreGroup && selected == initial,revision) { entering = false }
+                        entering && !restoreGroup && selected == initial,revision,
+                        // A single favourite may still have a namesake outside this filter.
+                        nameScope = if (selected.isEmpty()) channels else members) { entering = false }
                 }
             }
         }

@@ -1,7 +1,7 @@
 #requires -Version 7.2
 param([string]$ArtifactsRoot,[string]$JdkHome,[string]$GradleHome,[string]$RoboLib,
     [ValidateSet('Personal','Custom','Community')][string]$Edition='Community',
-    [string]$ApkPath)
+    [string]$ApkPath,[switch]$RemoteBackOnly,[string]$TestRoot)
 $ErrorActionPreference='Stop'
 if (!$ArtifactsRoot) { $ArtifactsRoot=Join-Path $HOME '.kankan/artifacts' }
 $cache="$ArtifactsRoot/cache/android"
@@ -33,7 +33,8 @@ foreach ($inputFile in @("$javaClasses/app/kankantv/player/LiveActivity.class",
                            "$kotlinClasses/app/kankantv/player/VsPanel.class",$r,$apk,$manifest)) {
     if (!(Test-Path -LiteralPath $inputFile)) { throw "Missing release output $inputFile" }
 }
-$test=Join-Path $ArtifactsRoot ('tests/vstv-ui-'+(Get-Date -Format yyyyMMdd-HHmmss-ffff))
+if (!$TestRoot) { $TestRoot=Join-Path $ArtifactsRoot 'tests' }
+$test=Join-Path $TestRoot ('vstv-ui-'+(Get-Date -Format yyyyMMdd-HHmmss-ffff))
 New-Item -ItemType Directory -Path "$test/com/android/tools","$test/lib" -Force | Out-Null
 Write-Host "UI test output: $test"
 $env:TEMP=$env:TMP=$test
@@ -62,9 +63,15 @@ foreach ($file in $libs) {
     "android_custom_package=app.kankantv.player"
 ) | ForEach-Object { $_.Replace('\','/') } | Set-Content "$test/com/android/tools/test_config.properties" -Encoding utf8NoBOM
 $cp="$test;$javaClasses;$kotlinClasses;$r;$RoboLib/*;$test/lib/*;$platform"
-& "$JdkHome/bin/javac.exe" -proc:none -encoding UTF-8 -cp $cp -d $test "$PSScriptRoot/srcTest/VsPanelTest.java" "$PSScriptRoot/srcTest/LegacyStartupTest.java"
+$sources=@("$PSScriptRoot/srcTest/VsPanelTest.java", "$PSScriptRoot/srcTest/LegacyStartupTest.java")
+$classesToRun=@('app.kankantv.player.LegacyStartupTest', 'app.kankantv.player.VsPanelTest')
+if ($RemoteBackOnly) {
+    $sources+="$PSScriptRoot/srcTest/RemoteBackProbe.java"
+    $classesToRun=@('app.kankantv.player.RemoteBackProbe')
+}
+& "$JdkHome/bin/javac.exe" -proc:none -encoding UTF-8 -cp $cp -d $test @sources
 if ($LASTEXITCODE) { throw 'UI test compilation failed.' }
-& "$JdkHome/bin/java.exe" "-Djava.io.tmpdir=$test" "-Duser.home=$test" "-Drobolectric.dependency.dir=$cache" '-Drobolectric.offline=true' -cp $cp org.junit.runner.JUnitCore app.kankantv.player.LegacyStartupTest app.kankantv.player.VsPanelTest 2>&1 |
+& "$JdkHome/bin/java.exe" "-Djava.io.tmpdir=$test" "-Duser.home=$test" "-Drobolectric.dependency.dir=$cache" '-Drobolectric.offline=true' -cp $cp org.junit.runner.JUnitCore @classesToRun 2>&1 |
     Tee-Object -FilePath "$test/junit.log"
 if ($LASTEXITCODE) { throw "See $test/junit.log" }
-Write-Host "$test/vs-panel.png"
+if ($RemoteBackOnly) { Write-Host "$test/junit.log" } else { Write-Host "$test/vs-panel.png" }

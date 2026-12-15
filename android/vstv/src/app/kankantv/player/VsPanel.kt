@@ -37,6 +37,7 @@ import com.vesaa.mytv.ui.screens.leanback.classicpanel.components.LeanbackClassi
 import com.vesaa.mytv.ui.theme.LeanbackTheme
 
 internal enum class Page(val label: String) {
+    FAMILY("帮爸妈设置"), FAMILY_REVIEW("确认设置"), FAMILY_ASPECT("全局画面比例"),
     ICONS("应用图标"), DIAL("数字选台"), DIRECTION("换台方向"), BOOT("开机自动播放"), STATION("频道操作"), HIDDEN("已屏蔽频道"),
     PICTURE("画面与声音"), ASPECT("画面比例"), QUALITY("清晰度"), DECODER("视频解码"), CAPTIONS("字幕"), LINE_TIMEOUT("换线超时"),
     PERSONAL("我的频道"), FEED("管理链接"), MORE("更多设置"), REGION("地区"), PROVINCE("选择省份"), CARRIER("选择运营商"),
@@ -86,12 +87,14 @@ internal class PanelSession(val a: LiveActivity, private val host: ComponentDial
     fun numberFor(ch: Channel): Int = a.stationNumber(ch)
     fun dial(number: Int): Boolean {
         if(!host.isShowing || !a.canView())return false
-        val target=a.shown.getOrNull(number-1) ?: return false
+        val target=StationNumbers.find(a.shown,number) ?: return false
         // Dismissing the menu can publish an updated list. Resolve the selected ID again.
         close()
-        val current=a.shown.firstOrNull {it.id==target.id}
+        val current=StationNumbers.find(a.shown,number)?.takeIf {
+            it.matchesId(target.id) || target.matchesId(it.id)
+        }
         if(current==null){a.toast("频道已更新，请重新选台");return false}
-        if(a.channel?.id!=current.id || a.session==null || a.paused) a.choose(current)
+        if(!a.stillPlaying(current))a.choose(current)
         return true
     }
     fun importPlaylist() { close(); a.importPlaylist() }
@@ -139,6 +142,13 @@ internal class PanelSession(val a: LiveActivity, private val host: ComponentDial
     fun back() {
         if (stack.size == 1) close()
         else stack.removeAt(stack.lastIndex)
+    }
+    // Key events and the system callback are alternative delivery paths. Only an
+    // explicit Back request on the empty TV list may undo hiding the last station.
+    fun backFromSystem() {
+        if (!host.isShowing || a.chooser !== host) return
+        if (tv && current.page == Page.CHANNELS && a.shown.isEmpty() && a.undoHide()) return
+        back()
     }
     fun push(page: Page, reference: String = "") {
         if (current.page == page) return
@@ -225,10 +235,7 @@ object VsPanel {
             val key = event.keyCode
             val up = event.action == KeyEvent.ACTION_UP
             if (key == KeyEvent.KEYCODE_BACK && state.current.page != Page.SEARCH) {
-                if (up && !event.isCanceled) {
-                    if(!(state.tv && state.current.page==Page.CHANNELS && state.channels.isEmpty() && owner.undoHide()))
-                        state.back()
-                }
+                if (up && !event.isCanceled) state.backFromSystem()
                 return true
             }
             if (key == KeyEvent.KEYCODE_MENU || key == KeyEvent.KEYCODE_SETTINGS) {
@@ -304,7 +311,7 @@ private fun PanelBody(state: PanelSession,revision: Int) {
     val route = state.current
     val previousDepth = remember { intArrayOf(route.depth) }
     val portrait = state.portrait
-    BackHandler { state.back() }
+    BackHandler { state.backFromSystem() }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(if (portrait) Color.Transparent else Color.Black.copy(.18f))
             .pointerInput(Unit) { detectTapGestures(onTap = { state.close() }) })
@@ -357,6 +364,7 @@ private fun PanelBody(state: PanelSession,revision: Int) {
                             .semantics { paneTitle = state.title(screen.page) }) {
                             PanelHeader(state, screen, revision, compact, width - 20.dp)
                             when(screen.page) {
+                                Page.FAMILY, Page.FAMILY_REVIEW, Page.FAMILY_ASPECT -> FamilyPanel(state,screen,revision)
                                 Page.ICONS -> IconPicker(state,screen,revision)
                                 Page.DIAL -> NumberPad(state,screen,revision)
                                 Page.CHANNELS -> LeanbackClassicPanelScreen(state, screen, revision)

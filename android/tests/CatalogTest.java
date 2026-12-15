@@ -32,7 +32,51 @@ public final class CatalogTest {
         check(Catalog.select(entries, -1, 2).get(1) == entries.get(0), "wrap to first");
     }
 
+    private static Catalog.Entry metadata(String fields) {
+        List<Catalog.Entry> rows = Catalog.parse("#EXTINF:-1 " + fields +
+                ",12 tvg-chno=\"456\" group-title=\"伪分组\"\nhttps://example.org/abc?tvg-chno=78\n");
+        check(rows.size()==1, "expected one metadata row: " + fields);
+        return rows.get(0);
+    }
+
+    private static void verifyMetadata() {
+        Catalog.Entry quoted = metadata("TVG-CHNO \t= '0012' GROUP-TITLE = '  地方, 高清  '");
+        check(Catalog.channelNumber(quoted)==12 && "地方, 高清".equals(quoted.group), "single quotes and spaces");
+        check(Catalog.channelNumber(quoted.fromList("cn",Catalog.SourceClass.NATIONAL))==12,
+                "list provenance keeps explicit channel number");
+        Catalog.Entry bare=metadata("group-title=本地 tvg-chno=1");
+        check(Catalog.channelNumber(bare)==1 && "本地".equals(bare.group), "unquoted fields");
+        check(Catalog.channelNumber(metadata("tvg-chno=\"9999\""))==9999, "maximum channel number");
+        check(Catalog.channelNumber(null)==0, "no record");
+        for (String field : new String[]{"","tvg-chno=0","tvg-chno=10000","tvg-chno=-1","tvg-chno=+5",
+                "tvg-chno=1.5","tvg-chno=１２","tvg-chno='１２'","tvg-chno=7x","tvg-chno=\"'23'\"",
+                "tvg-chno='\"23\"'","tvg-chno=\"1\"x","tvg-chno=\"\"","tvg-chno=12 TVG-CHNO=13",
+                "tvg-chno=12 tvg-chno=bad","tvg-chno=0 tvg-chno=1","tvg-id=12","other-tvg-chno=9",
+                "note=\"ignored tvg-chno='23' group-title='伪造'\"","note='ignored tvg-chno=\"23\" group-title=\"伪造\"'",
+                "note=\"ignored \\\" tvg-chno=31 group-title=伪造 \\\"\"","note=\"a\"tvg-chno=77"}) {
+            Catalog.Entry e=metadata(field);
+            check(Catalog.channelNumber(e)==0 && e.group.isEmpty(), "invalid or nested: " + field);
+        }
+        Catalog.Entry real=metadata("note='tvg-chno=\"9\" group-title=\"伪造\"' tvg-chno=8 group-title=\"真实\"");
+        check(Catalog.channelNumber(real)==8 && real.group.equals("真实"), "real attributes after quoted values");
+        String input="#EXTINF:-1 tvg-chno=3,A\n#EXTGRP: 河南, 少儿 \n#EXTVLCOPT:foo=bar\nhttps://example.org/a\n"
+                +"#EXTINF:-1,B\nhttps://example.org/b\n"
+                +"#EXTINF:-1 group-title='优先',C\n#EXTGRP:备用\nhttps://example.org/c\n"
+                +"#EXTINF:-1,X\n#EXTGRP:旧组\nbroken\nhttps://example.org/stale\n"
+                +"#EXTINF:-1,D\n#EXTGRP:不要串组\n#EXTINF:-1,E\nhttps://example.org/e\n"
+                +"#EXTINF:-1,F\n#extgrp: 新组 \nhttps://example.org/f\n";
+        List<Catalog.Entry> entries=Catalog.parse(input);
+        check(entries.size()==5 && "河南, 少儿".equals(entries.get(0).group)
+                && Catalog.channelNumber(entries.get(0))==3 && entries.get(1).group.isEmpty()
+                && "优先".equals(entries.get(2).group) && entries.get(3).group.isEmpty()
+                && "新组".equals(entries.get(4).group), "EXTGRP belongs only to the pending entry");
+        List<Catalog.Entry> reloaded=Catalog.parse(Catalog.ranked("#EXTM3U",entries,java.util.Collections.emptyMap()));
+        check(reloaded.size()==5 && "河南, 少儿".equals(reloaded.get(0).group)
+                && Catalog.channelNumber(reloaded.get(0))==3, "EXTGRP survives ranked export");
+    }
+
     public static void main(String[] args) throws Exception {
+        verifyMetadata();
         String[] invalid = {"file:///tmp/a", "rtmp://example.org/live", "https://localhost/live",
                 "http://router.home.arpa", "http://user@example.org", "https://example.org:0/a",
                 "https://example.org:65536", "http://1.2.3.004", "http://127.0.0.1",

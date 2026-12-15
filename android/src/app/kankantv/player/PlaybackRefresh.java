@@ -26,6 +26,11 @@ final class PlaybackRefresh {
         int i=index(rows,id);
         return i<0?null:rows.get(i);
     }
+    static Channel matchVisible(List<Channel> visible,Channel original){
+        if(original==null)return null;
+        Channel latest=original.number>0 ? StationNumbers.find(visible,original.number) : find(visible,original.id);
+        return latest!=null && (latest.matchesId(original.id)||original.matchesId(latest.id)) ? latest : null;
+    }
     static int source(Channel ch,String id){
         if(ch!=null)for(int i=0;i<ch.sources.size();i++)if(ch.sources.get(i).id.equals(id))return i;
         return -1;
@@ -36,9 +41,11 @@ final class PlaybackRefresh {
     }
     void beginNumber(List<Channel> visible){numbered=visible;}
     void endNumber(){numbered=Collections.emptyList();}
-    Channel numbered(int position){
-        if(position<0||position>=numbered.size())return null;
-        return find(a.shown,numbered.get(position).id);
+    Channel numbered(int number){
+        // The first key binds the lookup to what the viewer saw. Do not dial
+        // a newly assigned station if an update arrives before confirmation.
+        Channel original=StationNumbers.find(numbered,number);
+        return matchVisible(a.shown,original);
     }
     void tuned(){formerOrder=Collections.emptyList();}
     Channel adjacent(int delta){
@@ -73,7 +80,7 @@ final class PlaybackRefresh {
     void apply(List<Channel> fresh,boolean networkChanged,boolean manual){
         pending=null;
         if(!a.canView())return;
-        fresh=HiddenChannels.visible(a,fresh);
+        fresh=HiddenChannels.visible(a,StationNumbers.assign(a,fresh));
         a.quiet.stop();
         Channel current=a.channel;
         Channel match=current==null?null:find(fresh,current.id);

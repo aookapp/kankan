@@ -15,14 +15,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Offline parser for the extended M3U emitted by Kankan. */
 public final class Catalog {
     private Catalog() {}
 
-    private static final Pattern GROUP = Pattern.compile("(?i)\\sgroup-title=\"([^\"]*)\"");
     private static final Pattern DNS = Pattern.compile(
             "(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]");
     private static final Pattern IPV4 = Pattern.compile(
@@ -147,15 +145,92 @@ public final class Catalog {
         return parse(m3u, null, null);
     }
 
-    // Both the playback title and optional guide attributes use this exact boundary.
-    static int titleSeparator(String info) {
-        boolean quoted = false;
-        for (int i = 8; i < info.length(); ++i) {
-            char ch = info.charAt(i);
-            if (ch == '"') quoted = !quoted;
-            if (!quoted && ch == ',') return i;
+    // Never interpret a comma or an attribute-looking substring inside a value.
+    private static int afterQuote(String text, int pos, int end) {
+        char quote = text.charAt(pos++);
+        while (pos < end) {
+            char ch = text.charAt(pos++);
+            if (ch == quote) return pos;
+            if (ch == '\\' && pos < end) pos++;
         }
         return -1;
+    }
+
+    static int titleSeparator(String info) {
+        for (int i = 8; i < info.length(); ++i) {
+            char ch = info.charAt(i);
+            if (ch == ',') return i;
+            if (ch == '"' || ch == '\'') {
+                int next = afterQuote(info, i, info.length());
+                if (next < 0) return -1;
+                i = next - 1;
+            }
+        }
+        return -1;
+    }
+
+    private static int spaces(String value, int pos, int end) {
+        while (pos < end && Character.isWhitespace(value.charAt(pos))) pos++;
+        return pos;
+    }
+
+    // Read complete fields from left to right. A regex search would also match
+    // bogus metadata embedded in logo URLs, notes, or quoted channel names.
+    private static String field(String info, int end, String wanted) {
+        String found = null;
+        int pos = spaces(info, 8, end);
+        while (pos < end && !Character.isWhitespace(info.charAt(pos))) {
+            if (info.charAt(pos) == '=' || info.charAt(pos) == '"' || info.charAt(pos) == '\'') return "";
+            pos++; // duration
+        }
+        while ((pos = spaces(info, pos, end)) < end) {
+            int start = pos;
+            while (pos < end) {
+                char ch = info.charAt(pos);
+                if (!(Character.isLetterOrDigit(ch) || "-_.:".indexOf(ch) >= 0)) break;
+                pos++;
+            }
+            if (start == pos) return "";
+            boolean match = wanted.length() == pos - start && info.regionMatches(true, start, wanted, 0, wanted.length());
+            pos = spaces(info, pos, end);
+            if (pos == end || info.charAt(pos++) != '=') return "";
+            pos = spaces(info, pos, end);
+            if (pos == end) return "";
+            int first = pos, last;
+            char quote = info.charAt(pos);
+            if (quote == '"' || quote == '\'') {
+                pos = afterQuote(info, pos, end);
+                if (pos < 0 || (pos < end && !Character.isWhitespace(info.charAt(pos)))) return "";
+                first++;
+                last = pos - 1;
+            } else {
+                while (pos < end && !Character.isWhitespace(info.charAt(pos))) {
+                    char ch = info.charAt(pos++);
+                    if (ch == '"' || ch == '\'') return "";
+                }
+                last = pos;
+            }
+            if (match) {
+                String value = info.substring(first, last).trim();
+                if (found != null && !found.equals(value)) return "";
+                found = value;
+            }
+        }
+        return found == null ? "" : found;
+    }
+
+    /** Only an explicit, unambiguous, one-to-four digit M3U channel number counts. */
+    public static int channelNumber(Entry entry) {
+        if (entry == null || entry.info == null) return 0;
+        String value = field(entry.info, titleSeparator(entry.info), "tvg-chno");
+        if (value.isEmpty() || value.length() > 4) return 0;
+        int number = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch < '0' || ch > '9') return 0;
+            number = number * 10 + ch - '0';
+        }
+        return number;
     }
 
     interface MediaRule { boolean test(String value); }
@@ -185,8 +260,12 @@ public final class Catalog {
                 if (!title.isEmpty() && title.length() <= 256) {
                     name = title;
                     info = line;
-                    Matcher m = GROUP.matcher(line.substring(0, comma));
-                    group = m.find() ? m.group(1).trim() : "";
+                    group = field(line, comma, "group-title");
+                }
+            } else if (name != null && line.regionMatches(true, 0, "#EXTGRP:", 0, 8)) {
+                if (group.isEmpty() && line.length() <= 8192) {
+                    group = line.substring(8).trim();
+                    if (!group.isEmpty()) info += "\n" + line;
                 }
             } else if (!line.startsWith("#") && name != null) {
                 // This one publisher puts its help page in a channel record.

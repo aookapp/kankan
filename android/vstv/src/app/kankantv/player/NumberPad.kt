@@ -28,7 +28,7 @@ private fun enterDigit(session: PanelSession, route: Route, digit: String) {
 private fun confirmDial(session: PanelSession, route: Route) {
     if (session.current !== route) return
     val number = route.digits.toIntOrNull()
-    if (number == null || number !in 1..session.channels.size) {
+    if (number == null || StationNumbers.find(session.channels,number) == null) {
         session.a.toast("请输入有效台号")
         return
     }
@@ -88,12 +88,12 @@ internal fun NumberPad(session: PanelSession, route: Route, revision: Int) {
 
     val digits = route.digits
     val number = digits.toIntOrNull() ?: 0
-    val station = channels.getOrNull(number - 1)?.takeIf { session.numberFor(it) == number }
+    val station = StationNumbers.find(channels,number)
     val ready = station != null
-    val range = "可选 1 至 " + channels.size + " 台"
+    val range = "共 " + channels.size + " 个频道"
     val preview = when {
         digits.isEmpty() -> range
-        station == null -> "无此台号，" + range
+        station == null -> "当前没有这个台"
         else -> station.name
     }
     val first = remember(route) { route.focus.ifEmpty { "1" } }

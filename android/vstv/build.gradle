@@ -14,8 +14,8 @@ android {
         applicationId providers.gradleProperty('kankanAppId').get()
         minSdk 23
         targetSdk 35
-        versionCode providers.gradleProperty('appCode').getOrElse('25').toInteger()
-        versionName providers.gradleProperty('appVersion').getOrElse('2.0.1')
+        versionCode providers.gradleProperty('appCode').getOrElse('26').toInteger()
+        versionName providers.gradleProperty('appVersion').getOrElse('2.1.0')
     }
     sourceSets {
         main {

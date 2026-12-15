@@ -303,7 +303,7 @@ public class LiveActivity extends Activity {
         render();
     }
     int stationNumber(Channel item){
-        return item==null?0:PlaybackRefresh.index(shown,item.id)+1;
+        return StationNumbers.number(shown,item);
     }
     void setUpIncreases(boolean on){
         upIncreases=on;
@@ -337,7 +337,9 @@ public class LiveActivity extends Activity {
         catalog.apply(latest,false,false);
         return true;
     }
-    List<Channel> visibleCatalogue(){return HiddenChannels.visible(this,ChannelGuide.load(this));}
+    List<Channel> visibleCatalogue(){
+        return HiddenChannels.visible(this,StationNumbers.assign(this,ChannelGuide.load(this)));
+    }
     void hideStation(Channel item){
         if(!canView()||item==null||HiddenChannels.contains(this,item.id))return;
         boolean current=channel!=null&&channel.id.equals(item.id);
@@ -648,8 +650,16 @@ public class LiveActivity extends Activity {
         if(pairing!=null&&pairing.isOpen()){pairing.close();render();return;}
         dismissPanel();
         pairing=new TvPairing(this,shown,new TvPairing.Listener(){
+            public Channel resolve(Channel item){
+                if(!canView())return null;
+                catalog.flush();
+                return PlaybackRefresh.matchVisible(shown,item);
+            }
             public void onSelect(Channel item){
-                if(canView()){dismissPanel();choose(item);}
+                if(canView()){
+                    dismissPanel();
+                    if(stillPlaying(item))announceStation();else choose(item);
+                }
             }
             public void onFavoritesChanged(){if(canView())refreshChannels();}
             public void onStateChanged(){if(foreground)render();}
@@ -668,10 +678,9 @@ public class LiveActivity extends Activity {
     }
     void confirmNumber(){
         if(number.isEmpty()||!canView())return;
-        int pos=Integer.parseInt(number)-1;
-        Channel selected=catalog.numbered(pos);
+        Channel selected=catalog.numbered(Integer.parseInt(number));
         clearNumber();
-        if(selected==null){toast("当前列表没有该频道号");return;}
+        if(selected==null){toast("当前没有这个台");return;}
         if(stillPlaying(selected)){announceStation();return;}
         choose(selected);
     }
@@ -706,10 +715,14 @@ public class LiveActivity extends Activity {
         channel=ChannelGuide.ranked(this,item);attempts=0;
         playLine(0);announceStation();
     }
-    private boolean stillPlaying(Channel item){
-        return channel!=null&&item.id.equals(channel.id)&&session!=null&&rendering&&
-            !failed&&!paused&&!waiting&&!recovery.waiting()&&
-            (item==channel||PlaybackRefresh.source(item,channel.sources.get(line).id)>=0);
+    boolean stillPlaying(Channel item){
+        if(channel==null||!item.id.equals(channel.id)||session==null||!rendering||
+                failed||paused||waiting||buffering||recovery.waiting())return false;
+        // A healthy stream can outlive an ordinary link refresh. Repeating its
+        // station number must still respect a newly enabled blocklist.
+        Catalog.Entry source=currentSource();
+        return source!=null && (item==channel || PlaybackRefresh.source(item,source.id)>=0
+            || !OfficialBlocklist.active(this).filter(Collections.singletonList(source)).isEmpty());
     }
     void step(int delta){
         if(!canView())return;
@@ -862,14 +875,19 @@ public class LiveActivity extends Activity {
     @Override public void onBackPressed(){
         if(!canView()){finish();return;}
         if(chooser!=null){chooser.onBackPressed();return;}
+        if(!number.isEmpty()){clearNumber();return;}
         if(advance.cancel())return;
         if(tv&&undoHide())return;
         if(!tv && (wide||manualLandscape) && !(Build.VERSION.SDK_INT>=24 && isInMultiWindowMode())){exitLandscape();return;}
         if(player.landscape.visible()&&!paused){player.landscape.hide();return;}
         if(player.clean){player.clean=false;player.layoutMode(false);return;}
-        if(tv){quickMenu();return;}
+        if(tv){leaveTelevision();return;}
         finish();
     }
+    /** At the TV root, let Android decide whether to exit or move the task to the background. */
+    @SuppressWarnings("deprecation")
+    void leaveTelevision(){super.onBackPressed();}
+
     /** CH+/CH- and media next/previous keep their labels. Only directional input flips. */
     boolean handleTuneKey(KeyEvent event,boolean allowDigits){
         return handleTuneKey(event,allowDigits,false);
@@ -928,7 +946,7 @@ public class LiveActivity extends Activity {
                 main.removeCallbacks(tuneNumber);
                 if(number.isEmpty())catalog.beginNumber(visible);
                 number+=Integer.toString(digit);
-                Channel preview=catalog.numbered(Integer.parseInt(number)-1);
+                Channel preview=catalog.numbered(Integer.parseInt(number));
                 player.previewNumber(number,preview==null?"":preview.name);
                 long delay=VsTvPlayback.confirmDelay(number.length());
                 main.postDelayed(tuneNumber,simple&&delay>0?Math.max(4000,delay):delay);
@@ -965,7 +983,7 @@ public class LiveActivity extends Activity {
                 number=number.substring(0,number.length()-1);
                 if(number.isEmpty())clearNumber();
                 else{
-                    Channel preview=catalog.numbered(Integer.parseInt(number)-1);
+                    Channel preview=catalog.numbered(Integer.parseInt(number));
                     player.previewNumber(number,preview==null?"":preview.name);
                     main.postDelayed(tuneNumber,simple?4000:3000);
                 }

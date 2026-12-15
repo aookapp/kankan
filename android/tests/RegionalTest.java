@@ -527,7 +527,9 @@ public class RegionalTest {
                 assertEquals(before+1,a.plays.size());
                 assertSame(a.shown.get((before&1)),a.channel);
             }
-            a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_NUMPAD_2));
+            assertEquals(101,a.stationNumber(a.shown.get(1)));
+            for(int digit:new int[]{1,0,1})
+                a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_NUMPAD_0+digit));
             a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_NUMPAD_ENTER));
             assertSame(a.shown.get(1),a.channel);
             assertFalse(a.handleTuneKey(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_VOLUME_UP),true));

@@ -20,7 +20,8 @@ import static org.robolectric.Shadows.shadowOf;
 public class LiveActivityTest {
     public static class Harness extends LiveActivity {
         List<String> plays=new ArrayList<>();
-        int releases;
+        int releases, systemBacks;
+        @Override void leaveTelevision(){systemBacks++;super.leaveTelevision();}
         LiveEngine.Listener events;
         @Override boolean autoOpen(){return false;}
         @Override boolean networkAvailable(){return true;}
@@ -151,11 +152,120 @@ public class LiveActivityTest {
         assertEquals(1,a.line);
         a.dispatchKeyEvent(new KeyEvent(0,KeyEvent.KEYCODE_DPAD_DOWN));
         assertEquals("Two",a.channel.name);
-        a.onBackPressed();assertTrue(a.chooser.isShowing());
+        pressKey(a,KeyEvent.KEYCODE_MENU);
+        assertNotNull(a.chooser);assertTrue(a.chooser.isShowing());
+        a.dismissPanel();assertEquals(0,a.systemBacks);
         a.favorite(a.channel);a.toggleSimple();assertEquals(2,a.shown.size());
         a.toggleFavoritesOnly();assertEquals(1,a.shown.size());
         a.favorite(a.channel);assertEquals(2,a.shown.size());
         controller.pause().stop().destroy();
+    }
+    static void pressKey(Harness a,int code){
+        a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+        a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+    }
+
+    @Test @Config(qualifiers="w960dp-h540dp-land-television-mdpi")
+    public void backCancelsDialBeforeHandingTheRootToAndroid() throws Exception {
+        inputs();
+        ActivityController<AutoHarness> controller=Robolectric.buildActivity(AutoHarness.class).setup();
+        AutoHarness a=controller.get();
+        try{
+            assertTrue(a.tv);
+            String initial=a.channel.id;
+            int starts=a.plays.size();
+            pressKey(a,KeyEvent.KEYCODE_2);
+            assertEquals("2",a.number);
+            // System navigation can invoke the callback without a physical key event.
+            a.onBackPressed();
+            assertTrue(a.number.isEmpty());assertEquals(0,a.systemBacks);
+            shadowOf(Looper.getMainLooper()).idleFor(4500,java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertEquals(initial,a.channel.id);assertEquals(starts,a.plays.size());
+            assertNull(a.chooser);assertFalse(a.isFinishing());
+
+            pressKey(a,KeyEvent.KEYCODE_BACK);
+            assertEquals("the TV root must hand Back to Android exactly once",1,a.systemBacks);
+            assertNull(a.chooser);
+            assertEquals(starts,a.plays.size());
+        }finally{controller.pause().stop().destroy();}
+    }
+
+    @Test @Config(qualifiers="w960dp-h540dp-land-television-mdpi")
+    public void homeIsNotAnApplicationShortcutAndStopCancelsPendingWork() throws Exception {
+        inputs();
+        ActivityController<AutoHarness> controller=Robolectric.buildActivity(AutoHarness.class).setup();
+        AutoHarness a=controller.get();
+        try{
+            assertTrue(a.tv);
+            String initial=a.channel.id;
+            int starts=a.plays.size();
+            // HOME normally belongs to Android. Synthetic dispatch only checks that the
+            // player does not remap it. The host lifecycle is provided separately below.
+            pressKey(a,KeyEvent.KEYCODE_HOME);
+            assertEquals(0,a.systemBacks);assertNull(a.chooser);assertFalse(a.isFinishing());
+            assertEquals(initial,a.channel.id);
+            pressKey(a,KeyEvent.KEYCODE_2);
+            assertEquals("2",a.number);
+            LiveEngine.Listener stale=a.events;
+            controller.pause().stop();
+            assertNull(a.session);assertFalse(Node.watching);
+            assertTrue(a.number.isEmpty());
+            stale.onFailure(LiveEngine.NETWORK_CHANGED);
+            shadowOf(Looper.getMainLooper()).idleFor(6000,java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertEquals(starts,a.plays.size());assertNull(a.session);assertNull(a.chooser);
+            controller.restart().start().resume().visible();
+            assertEquals(initial,a.channel.id);assertEquals(starts+1,a.plays.size());
+            assertEquals(0,a.systemBacks);
+        }finally{
+            if(a.foreground)controller.pause().stop();
+            controller.destroy();
+        }
+    }
+
+    @Test @Config(qualifiers="w800dp-h360dp-land-mdpi")
+    public void phoneBackLeavesLandscapeWithoutExitingOrOpeningATelevisionMenu() throws Exception {
+        inputs();
+        ActivityController<AutoHarness> controller=Robolectric.buildActivity(AutoHarness.class).setup();
+        AutoHarness a=controller.get();
+        try{
+            assertTrue(a.wide);assertFalse(a.tv);
+            String initial=a.channel.id;
+            LiveSession session=a.session;
+            a.manualLandscape=true;
+            a.togglePlay();assertTrue(a.paused);
+            pressKey(a,KeyEvent.KEYCODE_BACK);
+            assertFalse(a.isFinishing());assertNull(a.chooser);assertEquals(0,a.systemBacks);
+            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,a.getRequestedOrientation());
+            assertFalse(a.manualLandscape);assertTrue(a.paused);
+            assertSame(session,a.session);assertEquals(initial,a.channel.id);
+        }finally{controller.pause().stop().destroy();}
+    }
+    @Test @Config(qualifiers="w960dp-h540dp-land-television-mdpi")
+    public void hiddenAndFilteredRowsDoNotRenumberManualStations() throws Exception {
+        inputs();
+        ActivityController<AutoHarness> controller=Robolectric.buildActivity(AutoHarness.class).setup();
+        AutoHarness a=controller.get();
+        try{
+            assertEquals(2,a.shown.size());
+            ChannelGuide.Channel first=a.shown.get(0),second=a.shown.get(1);
+            assertEquals(1,a.stationNumber(first));assertEquals(2,a.stationNumber(second));
+            a.favorite(second);a.toggleFavoritesOnly();
+            assertEquals(1,a.shown.size());assertEquals(second.id,a.channel.id);
+            assertEquals(2,a.stationNumber(a.channel));
+            assertEquals(0,a.stationNumber(first));
+            int starts=a.plays.size();
+            pressKey(a,KeyEvent.KEYCODE_1);pressKey(a,KeyEvent.KEYCODE_ENTER);
+            assertEquals(second.id,a.channel.id);assertEquals(starts,a.plays.size());
+            a.toggleFavoritesOnly();a.hideStation(first);
+            assertTrue(HiddenChannels.contains(a,first.id));
+            assertEquals(1,a.shown.size());assertEquals(2,a.stationNumber(a.channel));
+            assertEquals(0,a.stationNumber(first));
+            pressKey(a,KeyEvent.KEYCODE_1);pressKey(a,KeyEvent.KEYCODE_ENTER);
+            assertEquals(second.id,a.channel.id);assertEquals(starts,a.plays.size());
+            a.restoreStation(first.id);
+            assertEquals(1,a.stationNumber(first));assertEquals(2,a.stationNumber(second));
+            assertEquals(second.id,a.channel.id);
+        }finally{controller.pause().stop().destroy();}
     }
     @Test public void networkChangeDoesNotContactAlternates() throws Exception{
         inputs();

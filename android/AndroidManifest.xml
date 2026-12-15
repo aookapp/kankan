@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.kankantv.player" android:versionCode="25" android:versionName="2.0.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.kankantv.player" android:versionCode="26" android:versionName="2.1.0">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>

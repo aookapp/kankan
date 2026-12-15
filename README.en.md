@@ -1,14 +1,22 @@
 # Kankan TV
 
-[中文](README.md) · [Android](android/README.md) · [Component notices](android/PLAYER.md) · [Licensing](LICENSING.md)
+**[Download Kankan TV](https://aookapp.github.io/kankan/)** · **[Family setup and remote control practice (Chinese)](https://aookapp.github.io/kankan/family/)** · [中文](README.md)
+
+[Android](android/README.md) · [Component notices](android/PLAYER.md) · [Licensing](LICENSING.md)
 
 [![Kankan TV on a phone and a TV](./docs/screens/cover.jpg)](./docs/screens.en.md)
 
-**Kankan TV is a free Android player for TVs and phones.** Add your own channels and return to the last one you watched. The Community edition starts with an empty list. The screenshots use sample channels.
+**Kankan TV is a free Android player for TVs and phones.** The Community edition comes without channels. Open **My Channels** to add a stream or playlist you have permission to use. The player will try to reopen the last channel you watched. The screenshots show sample channels.
 
 ## Watching on a TV
 
-Use **Up** and **Down** to change channels. Press **OK** to browse while the video stays visible. Press **Menu** to pause or return to the previous channel.
+Use **Up** and **Down** to change channels. Press **OK** to open the list, highlight a channel and press **OK** again to play it. The list stays open so you can try another channel. Press **Back** to close it.
+
+**Version 2.1.0 remembers channel numbers on this device.** If you hide channel 2, you can step straight from 1 to 3. Pressing 3 still opens the same channel. Filtering to favorites keeps those numbers too.
+
+Set a primary playlist in **My Channels**. The player opens the last saved list before refreshing it in the background. Channels with the same name in the same group can share alternative streams. Different groups stay separate.
+
+Press **Menu** or hold **OK** for playback controls. **Back** moves up one menu level. Select the app icon labeled **回到看电视** to close the menu in one step. Pressing **Back** again during full-screen playback may leave the app.
 
 <p align="center">
   <a href="./docs/screens/tv-channels.png"><img src="./docs/screens/tv-channels.png" width="48%" alt="TV channel groups alongside the video"></a>
@@ -17,7 +25,9 @@ Use **Up** and **Down** to change channels. Press **OK** to browse while the vid
 
 ## Set up the remote for your family
 
-In **Settings**, turn on **Senior mode** for larger channel numbers and controls. Choose whether Up moves to a higher or lower channel number. If the remote has no number keys, use the on-screen keypad.
+In **Settings**, open **Family setup** (帮爸妈设置). Try larger text, choose which way Up changes channels, and set the default aspect ratio. Select **记住现在的设置** to save these choices on this device. To restore them, select **恢复家里设置** and review the changes before confirming. Subscriptions, favorites and hidden channels stay intact.
+
+If the remote has no number keys, open **Numeric tuning** in the menu. Enter the channel number, check the channel name and select **Play**.
 
 <p align="center">
   <a href="./docs/screens/tv-large.png"><img src="./docs/screens/tv-large.png" width="48%" alt="Large channel numbers and a high-contrast selection in senior mode"></a>
@@ -44,7 +54,9 @@ Use the Android player on its own or add the M3U and XMLTV generator and optiona
 
 ## Installation
 
-Download the signed Community APK from Releases. The public player appears as **看看TV** with a yellow icon. Builds configured with channel lists appear as **看看电视** with an orange wink. Both can be installed on the same device. One package supports Android phones and TVs from Android 6.0. Public streams use the current system network, including a VPN. Carrier-only streams still require an eligible network. Measurement and reporting remain disabled on VPNs.
+The [download page](https://aookapp.github.io/kankan/) offers only the signed Community APK for Android 6.0 or later. The same file works on phones and TVs. To update, install a newer release signed with the same certificate over your existing copy. Look for **看看TV** with the yellow icon unless you changed it in Settings.
+
+Public streams use the current system network, including a VPN. Carrier-only streams still require an eligible network. Measurement and reporting remain disabled on VPNs.
 
 Maintainers can [build and sign locally](android/COMMUNITY_RELEASE.md), run the [content processor](deploy/content/README.md) or [optional quality service](server/deploy/README.md) and [replicate encrypted snapshots](server/deploy/SYNC.md). A standby does not accept writes. Keep signing keys, restore identities and personal feed data out of the public repository.
 

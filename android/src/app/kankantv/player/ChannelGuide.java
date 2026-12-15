@@ -36,7 +36,7 @@ public final class ChannelGuide {
         private static final Pattern FIELD=Pattern.compile(
                 "\\s+([A-Za-z0-9_.:-]+)\\s*=\\s*(?:\"([^\"]*)\"|([^\\s\",]+))(?=\\s|$)");
         private static final Pattern ADDRESS=Pattern.compile("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}");
-        String name,id;
+        String name,id,simulcast;
         boolean conflict;
 
         private static boolean safe(String value){
@@ -58,9 +58,16 @@ public final class ChannelGuide {
             Matcher field=FIELD.matcher(info);
             while(pos<end && field.region(pos,end).lookingAt()){
                 pos=field.end();
-                boolean title="tvg-name".equalsIgnoreCase(field.group(1));
-                if(!title && !"tvg-id".equalsIgnoreCase(field.group(1)))continue;
+                String key=field.group(1);
+                boolean title="tvg-name".equalsIgnoreCase(key);
+                boolean same="kankan-simulcast".equalsIgnoreCase(key);
+                if(!title && !same && !"tvg-id".equalsIgnoreCase(key))continue;
                 String value=(field.group(2)==null?field.group(3):field.group(2)).trim();
+                if(same){
+                    // A publisher's explicit scheduling assertion, never an XMLTV hint.
+                    simulcast=simulcast==null?value:"";
+                    continue;
+                }
                 if(value.isEmpty())continue;
                 String previous=title?name:id;
                 if(!safe(value) || (previous!=null && !previous.equals(value))){
@@ -74,15 +81,23 @@ public final class ChannelGuide {
 
     public static final class Channel {
         public final String id, name, group;
+        /** Assigned only when the player accepts the catalogue. Zero has no numeric shortcut. */
+        public int number;
+        final String numberKey, alternateNumberKey, mergedPersonal;
+        final int suggestedNumber;
+        final boolean managed;
+        final String station;
         final boolean personal;
         public final List<Catalog.Entry> sources;
         private final List<Catalog.Entry> original, ordered;
         private final String searchName, searchGroup, tvgName, tvgId;
         // Snapshot-local only. A discarded background load must never migrate preferences.
         private final Set<String> aliases;
+        private String previousPersonal;
 
         public boolean matchesId(String saved) {
-            return id.equals(saved) || aliases.contains(saved);
+            return id.equals(saved) || aliases.contains(saved)
+                    || (previousPersonal!=null && previousPersonal.equals(saved));
         }
 
         public String guideName(GuideNow guide){
@@ -91,13 +106,44 @@ public final class ChannelGuide {
         }
 
         private Channel(String identity, List<Catalog.Entry> entries, boolean personal, Set<String> aliases) {
+            this(identity, entries, personal, aliases, null);
+        }
+
+        private Channel(String identity, List<Catalog.Entry> entries, boolean personal, Set<String> aliases,
+                        Catalog.Entry fileStation) {
             this.personal=personal;
             this.aliases=aliases==null?Collections.emptySet():Collections.unmodifiableSet(aliases);
-            Catalog.Entry first = entries.get(0);
+            Catalog.Entry first = fileStation==null ? entries.get(0) : fileStation;
             name = first.name;
             group = first.group.isEmpty() ? "未分组" : first.group;
             // A length prefix keeps the original group/name boundary unambiguous.
             id = channelId(identity);
+            Catalog.Entry owner=first;
+            for(Catalog.Entry entry:entries)if(anchorOrder(entry)<anchorOrder(owner))owner=entry;
+            managed=!personal && anchorOrder(owner)<4;
+            // Unrelated regional catalogues can reuse an identical group and title.
+            // Keep numbering independent of whichever source happens to rank first.
+            String scope=fileStation!=null?"extra":personal?"personal":anchorOrder(owner)<2?"publisher":owner.feed;
+            numberKey=channelId(scope+":"+identity(owner));
+            mergedPersonal=fileStation==null?null:channelId(personalIdentity(first));
+            // Keep an existing slot across transitions between the file and a saved
+            // subscription. Both identities include the exact group and title.
+            alternateNumberKey=fileStation==null?null:channelId("personal:"+identity(first));
+            // Consult original playlist order, never the continuously changing quality ranking.
+            int requested=0;
+            if(!managed)for(Catalog.Entry entry:entries){
+                requested=Catalog.channelNumber(entry);
+                if(requested!=0)break;
+            }
+            suggestedNumber=requested;
+            String confirmed=managed?commonName(name):null;
+            if(confirmed==null&&managed){
+                confirmed=simulcast(owner);
+                if(confirmed!=null)for(Catalog.Entry row:entries){
+                    if(!confirmed.equals(simulcast(row))){confirmed=null;break;}
+                }
+            }
+            station=confirmed;
             searchName = normalize(name);
             searchGroup = normalize(group);
             original = entries;
@@ -298,6 +344,7 @@ public final class ChannelGuide {
     // constructing a Pattern. Avoid a startup failure in the class initializer.
     private static final Pattern COMMON=Pattern.compile("cctv(?:[1-9]|1[0-7])(?:[+])?");
     private static final Pattern QUALITY=Pattern.compile("(?:高清|标清|fhd|hd|sd)$");
+    private static final Pattern VARIANT=Pattern.compile("(.+?)(?:4k|8k|2160p|\\((?:4k|8k|2160p)\\))");
     private static final Map<String,String> STATIONS=knownStations();
 
     private static Map<String,String> knownStations(){
@@ -323,8 +370,31 @@ public final class ChannelGuide {
         return COMMON.matcher(label).matches()?label:null;
     }
 
+    // A 4K suffix or an EPG key alone cannot establish simultaneity. Only a
+    // reviewed variant declared by our primary catalogue can join the base feed.
+    private static String simulcast(Catalog.Entry e){
+        if(anchorOrder(e)>=2)return null;
+        String label=normalize(Normalizer.normalize(e.name,Normalizer.Form.NFKC));
+        Matcher variant=VARIANT.matcher(label);
+        if(!variant.matches())return null;
+        // Standalone CCTV-4K / CCTV-8K reduce to "CCTV", which is not a station.
+        String base=commonName(variant.group(1));
+        if(base==null)return null;
+        GuideHints metadata=new GuideHints();
+        metadata.add(e.info);
+        if(metadata.conflict || metadata.simulcast==null || metadata.simulcast.isEmpty())return null;
+        return base.equals(commonName(metadata.simulcast))?base:null;
+    }
+
+    private static String identity(String group,String name) {
+        return group.length() + ":" + group + name;
+    }
     private static String identity(Catalog.Entry e) {
-        return e.group.length() + ":" + e.group + e.name;
+        return identity(e.group,e.name);
+    }
+    private static String personalIdentity(Catalog.Entry e) {
+        return PersonalFeeds.GROUP.equals(e.group) || e.group.isEmpty()
+                ? "personal:"+e.name : "personal-group:"+identity(e);
     }
     private static String channelId(String identity) {
         return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();
@@ -353,6 +423,7 @@ public final class ChannelGuide {
         Ranking ranking = new Ranking(c);
         Map<String,Catalog.Entry> stations=new HashMap<>(), owners=new HashMap<>();
         Map<String,String> names=new HashMap<>(), labelsByFeed=new HashMap<>();
+        Map<String,String> simulcasts=new HashMap<>();
         Set<String> ambiguous=new HashSet<>(), multipleGroups=new HashSet<>();
         for(Catalog.Entry e:entries){
             String raw=identity(e);
@@ -360,6 +431,8 @@ public final class ChannelGuide {
             if(owner!=null&&!sameCatalogue(owner,e))ambiguous.add(raw);
             anchor(owners,raw,e);
             if(anchorOrder(e)==4)continue;
+            String verified=simulcast(e);
+            if(verified!=null){simulcasts.put(e.id,verified);continue;}
             if(!names.containsKey(e.name))names.put(e.name,commonName(e.name));
             String common=names.get(e.name);
             if(common==null)continue;
@@ -371,14 +444,18 @@ public final class ChannelGuide {
         Map<String,List<Catalog.Entry>> grouped=new LinkedHashMap<>();
         Map<String,List<Catalog.Entry>> supplements=new HashMap<>();
         for(Catalog.Entry e:entries){
-            String common=anchorOrder(e)==4?null:names.get(e.name);
+            String verified=simulcasts.get(e.id);
+            String common=verified!=null?verified:anchorOrder(e)==4?null:names.get(e.name);
             Catalog.Entry target=common==null||multipleGroups.contains(common)?null:stations.get(common);
             // Keep repeated labels in different groups of a single list intact.
-            if(target==null||target.feed.equals(e.feed))target=e;
+            if(target==null || (verified==null?target.feed.equals(e.feed):anchorOrder(target)>=2))target=e;
             String key=identity(target);
             // Generic local titles can be identical in unrelated lists. Never mix
             // them with another provider or an independently imported playlist.
-            if(!sameCatalogue(owners.get(key),target))key="feed:"+target.feed+":"+key;
+            // A regional "News" channel must not inherit another city's favourites
+            // merely because the two feeds were never visible at the same time.
+            if((target.operator!=null && common==null) || !sameCatalogue(owners.get(key),target))
+                key="feed:"+target.feed+":"+key;
             boolean supplement=false;
             if(target!=e){
                 String raw=identity(e);
@@ -403,23 +480,90 @@ public final class ChannelGuide {
             if(lines==null){lines=new ArrayList<>();bucket.put(key,lines);}
             lines.add(e);
         }
-        List<Channel> channels=new ArrayList<>(grouped.size());
-        for(Map.Entry<String,List<Catalog.Entry>> item:grouped.entrySet()){
-            List<Catalog.Entry> extra=supplements.get(item.getKey());
-            if(extra!=null)item.getValue().addAll(extra);
-            channels.add(ranking.sort(new Channel(item.getKey(),item.getValue(),false,aliases.get(item.getKey()))));
-        }
-        // Personal links are only part of the viewing catalogue. They never seed
-        // provider aliases or enter the playlists used by checks, reports and export.
+        // Imported rows can supplement the user's standalone M3U, never a
+        // managed channel. The primary order decides link priority on ties.
         Map<String,List<Catalog.Entry>> mine=new LinkedHashMap<>();
         for(Catalog.Entry e:PersonalFeeds.playback(c)){
-            List<Catalog.Entry> group=mine.get(e.name);
-            if(group==null){group=new ArrayList<>();mine.put(e.name,group);}
+            String key=identity(e);
+            List<Catalog.Entry> group=mine.get(key);
+            if(group==null){group=new ArrayList<>();mine.put(key,group);}
             group.add(e);
         }
-        for(Map.Entry<String,List<Catalog.Entry>> item:mine.entrySet())
-            channels.add(ranking.sort(new Channel("personal:"+item.getKey(),item.getValue(),true,null)));
+        // The file and publisher views are mutually exclusive. They must still
+        // have separate IDs when an app offers both. Standalone installations
+        // keep the original file ID across upgrades.
+        String filePrefix=AppConfig.subscriptions(c)||AppConfig.hasList(c,"cn")||AppConfig.hasList(c,"hn")
+                ? "feed:extra:" : "";
+        boolean fileProfile=!mine.isEmpty() && PersonalLineup.hasImport(c);
+        boolean subscriptionFirst=fileProfile && PersonalLineup.preferSubscription(c);
+        Set<String> previousPairs=mine.isEmpty()?Collections.emptySet():StationNumbers.paired(c);
+        Set<String> joinedFiles=new HashSet<>();
+        List<Channel> published=new ArrayList<>(grouped.size());
+        Map<String,Channel> personalRows=new LinkedHashMap<>();
+        for(Map.Entry<String,List<Catalog.Entry>> row:mine.entrySet()){
+            List<Catalog.Entry> own=row.getValue(), file=grouped.get(row.getKey());
+            String personalKey=personalIdentity(own.get(0));
+            String previous=channelId(personalKey);
+            if(file!=null && "extra".equals(file.get(0).feed)){
+                joinedFiles.add(row.getKey());
+                LinkedHashMap<String,Catalog.Entry> lines=new LinkedHashMap<>();
+                for(Catalog.Entry e:subscriptionFirst?own:file) lines.put(e.id,e);
+                for(Catalog.Entry e:subscriptionFirst?file:own) if(!lines.containsKey(e.id))lines.put(e.id,e);
+                Channel merged=new Channel(filePrefix+row.getKey(),new ArrayList<>(lines.values()),true,
+                        Collections.singleton(previous),file.get(0));
+                personalRows.put(row.getKey(),ranking.sort(merged));
+            }else if(previousPairs.contains(previous) && (file==null || !filePrefix.isEmpty())){
+                // The file can lose a line or become inactive on a profile switch.
+                // Keep the user's paired identity, without crossing into a managed row.
+                personalRows.put(row.getKey(),ranking.sort(new Channel(filePrefix+row.getKey(),own,true,
+                        Collections.singleton(previous),own.get(0))));
+            }else{
+                personalRows.put(row.getKey(),ranking.sort(new Channel(personalKey,own,true,null)));
+            }
+        }
+        for(Map.Entry<String,List<Catalog.Entry>> item:grouped.entrySet()){
+            Channel merged=personalRows.get(item.getKey());
+            if(merged!=null && joinedFiles.contains(item.getKey())){
+                if(!subscriptionFirst)published.add(merged);
+                continue;
+            }
+            List<Catalog.Entry> extra=supplements.get(item.getKey());
+            if(extra!=null)item.getValue().addAll(extra);
+            String identity="extra".equals(item.getValue().get(0).feed)?filePrefix+item.getKey():item.getKey();
+            published.add(ranking.sort(new Channel(identity,item.getValue(),false,aliases.get(item.getKey()))));
+        }
+        List<Channel> channels=new ArrayList<>(grouped.size()+mine.size());
+        if(!subscriptionFirst)channels.addAll(published);
+        for(Map.Entry<String,Channel> item:personalRows.entrySet()){
+            if(subscriptionFirst || !joinedFiles.contains(item.getKey()))
+                channels.add(item.getValue());
+        }
+        if(subscriptionFirst)channels.addAll(published);
         return channels;
+    }
+
+    static String legacyPersonalNumber(String name) {
+        return channelId("personal:"+identity(PersonalFeeds.GROUP,name));
+    }
+
+    static String legacyPersonalId(String name) {
+        return channelId("personal:"+name);
+    }
+
+    /** Move preference ownership only when accepting a unique upgrade from the old ungrouped list. */
+    static void adoptPersonal(Context c,Channel channel,String old) {
+        channel.previousPersonal=old;
+        SharedPreferences favorites=favorites(c);
+        if(favorite(c,old))
+            favorites.edit().putBoolean(channel.id,true).remove(old).apply();
+        if(HiddenChannels.contains(c,old)){
+            HiddenChannels.hide(c,channel);
+            HiddenChannels.restore(c,old);
+        }
+        SharedPreferences settings=Node.prefs(c);
+        for(String key:new String[]{"lastStation","previousStation"}){
+            if(old.equals(settings.getString(key,"")))settings.edit().putString(key,channel.id).apply();
+        }
     }
 
     private static SharedPreferences favorites(Context c) {

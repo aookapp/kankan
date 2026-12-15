@@ -197,11 +197,13 @@ final class AreaLoader {
             if(!valid.valid())return;
             long policy=OfficialBlocklist.version();
             List<PersonalFeeds.Item> personal=PersonalFeeds.items(a);
+            String primary=PersonalLineup.primary(a,personal);
             List<ChannelGuide.Channel> fresh=ChannelGuide.load(a);
             a.main.post(()->{
                 if(!valid.valid()||!a.canView())return;
                 // A subscription edit can commit between loading the region and the UI handoff.
-                a.acceptCatalog(personal==PersonalFeeds.items(a)&&policy==OfficialBlocklist.version()?fresh:ChannelGuide.load(a));
+                a.acceptCatalog(personal==PersonalFeeds.items(a) && primary.equals(PersonalLineup.primary(a,personal))
+                        && policy==OfficialBlocklist.version()?fresh:ChannelGuide.load(a));
                 if(result.contains("未取得")||result.contains("暂不可用")||result.contains("失败"))
                     nextReview=SystemClock.elapsedRealtime()+900000L;
                 status(false,result);

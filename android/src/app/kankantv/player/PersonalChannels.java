@@ -215,12 +215,21 @@ final class PersonalChannels {
         PlaybackWindow.show(remove);
     }
 
+    void primary(String id){
+        if(!a.canView() || dialog!=null)return;
+        if(!PersonalLineup.select(a,id)){a.toast("列表已变动，请重新选择");return;}
+        // Leave the current programme and the open menu alone until the viewer tunes.
+        applySaved(false);
+        a.toast("已设为主列表，原台号保留");
+    }
+
     void refreshSaved(){refresh(null);}
 
     void refresh(PersonalFeeds.Item requested){
         if(!a.canView()||dialog!=null)return;
         boolean manual=requested!=null;
-        List<PersonalFeeds.Item> items=manual?java.util.Collections.singletonList(requested):PersonalFeeds.items(a);
+        List<PersonalFeeds.Item> items=manual?java.util.Collections.singletonList(requested):
+            PersonalLineup.ordered(a,PersonalFeeds.items(a));
         boolean any=false;
         for(PersonalFeeds.Item item:items)if(item.subscription){any=true;break;}
         if(!any)return;

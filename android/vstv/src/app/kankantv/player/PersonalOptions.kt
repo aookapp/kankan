@@ -37,6 +37,9 @@ internal fun PersonalOptions(session: PanelSession, route: Route, revision: Int)
     val a = session.a
     val personal = a.personal
     val items = remember(revision) { PersonalFeeds.items(a) }
+    val primary = remember(revision) { PersonalLineup.primary(a, items) }
+    val imported = remember(revision) { PersonalLineup.hasImport(a) }
+    val multiple = items.count { it.subscription } + (if (imported) 1 else 0) > 1
     val focus = remember(route) { route.focus }
     val active = session.current === route
 
@@ -59,9 +62,18 @@ internal fun PersonalOptions(session: PanelSession, route: Route, revision: Int)
                 row("导入播放列表",R.drawable.ic_file_text){session.importPlaylist()}
                 if(session.tv)row("用手机添加",R.drawable.ic_smartphone){session.close();a.pairPhone()}
                 DividerLine()
-                if(items.isEmpty())Detail("保存的链接会出现在这里，可随时编辑或移除。")
-                else for(item in items){
-                    val kind=if(item.subscription) "订阅 · "+item.count+" 条线路" else "直播链接"
+                if(multiple) Detail("先用本机列表，同组同名的频道可自动换线。主列表优先，已记住的台号不变。")
+                if(imported) {
+                    val selected = primary == PersonalLineup.IMPORTED
+                    if(selected) Detail("本地导入 · 主列表")
+                    else row("本地导入",R.drawable.ic_file_text,note="设为主列表") {
+                        personal.primary(PersonalLineup.IMPORTED)
+                    }
+                }
+                if(items.isEmpty() && !imported) Detail("保存的链接会出现在这里，可随时编辑或移除。")
+                for(item in items){
+                    val role = if(primary==item.id) "主列表" else "订阅"
+                    val kind=if(item.subscription) role+" · "+item.count+" 条线路" else "直播链接"
                     row(item.name,if(item.subscription)R.drawable.ic_list_video else R.drawable.ic_tv_minimal_play,
                         key=item.id,note=kind,next=true) {session.push(Page.FEED,item.id)}
                 }
@@ -75,6 +87,11 @@ internal fun PersonalOptions(session: PanelSession, route: Route, revision: Int)
                         personal.play(item)
                     }
                     if(item.subscription) {
+                        if(item.id==primary) Detail("当前主列表")
+                        else row("设为主列表",R.drawable.ic_list_video,note="不打断当前播放") {
+                            personal.primary(item.id)
+                            session.back()
+                        }
                         val time=DateFormat.format("MM月dd日 HH:mm",item.updated)
                         row("更新订阅",R.drawable.ic_refresh_cw,note=if(personal.busy)"正在更新…" else "上次更新 "+time,
                             disabled=personal.busy) { personal.refresh(item) }

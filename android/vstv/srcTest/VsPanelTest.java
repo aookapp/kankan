@@ -33,7 +33,8 @@ public class VsPanelTest {
         boolean online=true;
         LiveEngine.Listener callback;
         final List<String> captionChanges=new ArrayList<>();
-        int tunes;
+        int tunes,systemBacks;
+        @Override void leaveTelevision(){systemBacks++;super.leaveTelevision();}
         @Override void fetchBuiltins(android.net.Network n,Regional.Current current){}
         @Override void fetchDirectory(android.net.Network n, boolean force){}
         @Override Regional.Area readArea(android.net.Network n){return new Regional.Area("41","mobile");}
@@ -62,11 +63,15 @@ public class VsPanelTest {
         // Robolectric can reuse the same sandbox for another display test.
         org.robolectric.util.ReflectionHelpers.setStaticField(AppConfig.class,"loaded",null);
     }
-    void setup(String config) throws Exception {
+    void setup(String config) throws Exception { setup(config,false); }
+    void setup(String config,boolean reuseFixture) throws Exception {
         RuntimeEnvironment.setQualifiers("zh-rCN-"+config+"-mdpi");
         org.robolectric.shadows.ShadowChoreographer.setPaused(true);
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
         android.content.Context app=RuntimeEnvironment.getApplication();
+        // Each display fixture represents a fresh device. One scenario deliberately
+        // switches to a managed catalogue, reserving the mixed-list number range.
+        if(!reuseFixture)app.getSharedPreferences(StationNumbers.PREFS,0).edit().clear().commit();
         // Render every optional menu with fake services, without depending on any publisher.
         org.json.JSONObject offline=new org.json.JSONObject()
             .put("subscriptionBase","https://cdn.example.org").put("regionalDirectory",true)
@@ -78,7 +83,8 @@ public class VsPanelTest {
         org.robolectric.util.ReflectionHelpers.setStaticField(AppConfig.class,"loaded",constructor.newInstance(offline));
         Terms.choose(app,true,true);
         String index=System.getenv("KANKAN_REGION_INDEX");
-        Regional.saveDirectory(app,java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(index)));
+        if(reuseFixture)Regional.restoreDirectory(app);
+        else Regional.saveDirectory(app,java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(index)));
         Node.prefs(app).edit().putString("region","41").putString("carrier","mobile").putBoolean("located",true).commit();
         StringBuilder data=new StringBuilder("#EXTM3U\n");
         String[] groups={"央视","卫视","新闻","电影","少儿","地方","体育","纪实"};
@@ -97,8 +103,16 @@ public class VsPanelTest {
                 data.append("#EXTINF:-1 group-title=\""+groups[Math.max(0,i-11)]+"\","+channel+"\nhttps://example.org/"+i+"/"+k+"\n");
             }
         }
-        Lists.save(app,"cn",data.toString().getBytes("UTF-8"),false);
-        Node.save(app,data.toString().getBytes("UTF-8"),true);
+        byte[] playlist=data.toString().getBytes("UTF-8");
+        if(reuseFixture){
+            // Old Android uses File.renameTo, which cannot overwrite on a
+            // Windows host. Verify a warm launch with the original disk data.
+            assertArrayEquals(playlist,Lists.bytes(app,"cn"));
+            assertArrayEquals(playlist,Lists.bytes(app,Lists.localId(app)));
+        }else{
+            Lists.save(app,"cn",playlist,false);
+            Node.save(app,playlist,true);
+        }
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(!Node.tv(app));
         signal=null;
         controller=Robolectric.buildActivity(OfflineActivity.class).setup();
@@ -664,6 +678,169 @@ public class VsPanelTest {
             assertEquals("CCTV-12",a.channel.name);
         }finally{if(controller!=null)teardown();}
     }
+    @Test public void lastHiddenChannelCanBeRecoveredByEitherBackPath() throws Exception {
+        try{
+            setup("w960dp-h540dp-land-television");
+            String station=a.channel.id;
+            for(ChannelGuide.Channel row:a.shown){
+                if(!row.id.equals(station))HiddenChannels.hide(a,row);
+            }
+            a.reload();assertEquals(1,a.shown.size());a.choose(a.shown.get(0));
+            assertEquals(station,a.channel.id);
+            for(boolean systemCallback:new boolean[]{false,true}){
+                a.quickHide();settle();
+                assertTrue(a.shown.isEmpty());assertTrue(a.canUndoHide());screen(Page.CHANNELS);
+                assertTrue(HiddenChannels.contains(a,station));
+                if(systemCallback){
+                    // ComponentDialog's dispatcher exercises the Compose BackHandler
+                    // without injecting a second hardware Back for this same action.
+                    a.chooser.onBackPressed();settle();
+                }else{
+                    cancelKey(KeyEvent.KEYCODE_BACK);
+                    assertTrue(a.canUndoHide());screen(Page.CHANNELS);
+                    press(KeyEvent.KEYCODE_BACK);
+                }
+                assertNull(panel());assertFalse(a.canUndoHide());
+                assertFalse(HiddenChannels.contains(a,station));
+                assertEquals(1,a.shown.size());assertEquals(station,a.channel.id);
+                assertTrue(a.rendering);assertEquals(0,a.systemBacks);
+            }
+        }finally{if(controller!=null)teardown();}
+    }
+    @Test public void sparseStationNumbersUseTheSameTargetsOnDialPadAndRemote() throws Exception {
+        try{
+            setup("w960dp-h540dp-land-television");
+            ChannelGuide.Channel second=a.shown.get(1);
+            ChannelGuide.Channel twelfth=a.shown.get(11);
+            assertEquals("CCTV-2",second.name);assertEquals("CCTV-12",twelfth.name);
+            a.favorite(second);a.favorite(twelfth);
+            a.toggleFavoritesOnly();settle();
+            assertEquals(2,a.shown.size());
+            assertEquals(second.id,a.channel.id);
+            assertEquals(2,a.stationNumber(second));assertEquals(12,a.stationNumber(twelfth));
+            a.openDial();settle();screen(Page.DIAL);
+            press(KeyEvent.KEYCODE_1);press(KeyEvent.KEYCODE_NUMPAD_2);
+            assertEquals("12",current().getDigits());
+            capture("tv-sparse-number");
+            press(KeyEvent.KEYCODE_DPAD_CENTER);
+            assertNull(panel());assertEquals(twelfth.id,a.channel.id);
+            int before=a.tunes;
+            press(KeyEvent.KEYCODE_1);press(KeyEvent.KEYCODE_ENTER);
+            assertEquals(twelfth.id,a.channel.id);assertEquals(before,a.tunes);
+            press(KeyEvent.KEYCODE_2);press(KeyEvent.KEYCODE_ENTER);
+            assertEquals(second.id,a.channel.id);
+            press(KeyEvent.KEYCODE_CHANNEL_UP);
+            assertEquals(twelfth.id,a.channel.id);
+            assertEquals(12,a.stationNumber(a.channel));
+        }finally{if(controller!=null)teardown();}
+    }
+    @Test public void familyPreferencesNeedReviewAndNeverReplaceThePlayingStation() throws Exception {
+        try{
+            setup("w960dp-h540dp-land-television");
+            LiveSession active=a.session;
+            String station=a.channel.id;
+            int starts=a.tunes;
+            boolean original=a.simple;
+            FamilySettings.Values baseline=FamilySettings.load(a).current;
+            assertNull(FamilySettings.load(a).saved);
+
+            press(KeyEvent.KEYCODE_MENU);focusRow("设置");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.SETTINGS);focusRow("帮爸妈设置");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY);assertEquals("回到看电视",current().getFocus());
+            capture("tv-family");
+            focusRow("长辈模式");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            assertEquals(!original,a.simple);
+            FamilySettings.Values chosen=FamilySettings.load(a).current;
+            assertEquals(baseline.withSimple(!original),chosen);
+            focusRow("记住现在的设置");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY_REVIEW);assertEquals("先不改",current().getFocus());
+            press(KeyEvent.KEYCODE_DPAD_CENTER);screen(Page.FAMILY);
+            assertEquals(!original,a.simple);assertNull(FamilySettings.load(a).saved);
+
+            focusRow("记住现在的设置");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY_REVIEW);assertEquals("先不改",current().getFocus());
+            focusRow("确认记住");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY);assertEquals("回到看电视",current().getFocus());
+            assertEquals(chosen,FamilySettings.load(a).saved);
+            focusRow("长辈模式");press(KeyEvent.KEYCODE_DPAD_CENTER);assertEquals(original,a.simple);
+            focusRow("恢复家里设置");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY_REVIEW);assertEquals("先不改",current().getFocus());
+            capture("tv-family-review");
+            press(KeyEvent.KEYCODE_BACK);screen(Page.FAMILY);assertEquals(original,a.simple);
+            focusRow("恢复家里设置");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY_REVIEW);focusRow("确认恢复");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY);assertEquals("回到看电视",current().getFocus());
+            assertEquals(!original,a.simple);
+            assertEquals(chosen,FamilySettings.load(a).current);assertTrue(FamilySettings.load(a).canUndo);
+            focusRow("撤销上一步");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            assertEquals(original,a.simple);assertEquals(baseline,FamilySettings.load(a).current);
+            assertEquals(chosen,FamilySettings.load(a).saved);assertFalse(FamilySettings.load(a).canUndo);
+
+            // Verify the clean-default option can be canceled without triggering network refresh.
+            focusRow("恢复默认并刷新");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY_REVIEW);assertEquals("先不改",current().getFocus());
+            press(KeyEvent.KEYCODE_BACK);screen(Page.FAMILY);
+            assertEquals(baseline,FamilySettings.load(a).current);assertEquals(chosen,FamilySettings.load(a).saved);
+
+            // An explicit offline reset must keep the channel, the saved profile and the
+            // active player. It can then be undone without fetching any subscription.
+            focusRow("上键换台",KeyEvent.KEYCODE_DPAD_UP);press(KeyEvent.KEYCODE_DPAD_CENTER);
+            FamilySettings.Values beforeReset=FamilySettings.load(a).current;
+            assertEquals(!baseline.up,beforeReset.up);
+            int channelNo=a.stationNumber(a.channel);
+            boolean sharing=ReportSync.enabled(a);
+            a.online=false;
+            focusRow("恢复默认并刷新");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY_REVIEW);assertEquals("先不改",current().getFocus());
+            focusRow("确认恢复并刷新");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FAMILY);assertEquals("回到看电视",current().getFocus());
+            assertEquals(FamilySettings.DEFAULTS,FamilySettings.load(a).current);
+            assertEquals(chosen,FamilySettings.load(a).saved);
+            assertEquals(sharing,ReportSync.enabled(a));assertEquals(channelNo,a.stationNumber(a.channel));
+            assertSame(active,a.session);assertEquals(starts,a.tunes);
+            focusRow("撤销上一步");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            assertEquals(beforeReset,FamilySettings.load(a).current);assertEquals(beforeReset.up,a.upIncreases);
+            a.online=true;
+            focusRow("回到看电视",KeyEvent.KEYCODE_DPAD_UP);press(KeyEvent.KEYCODE_DPAD_CENTER);
+            assertNull(panel());assertEquals(0,a.systemBacks);assertFalse(a.isFinishing());
+            assertSame(active,a.session);assertEquals(station,a.channel.id);assertEquals(starts,a.tunes);
+            press(KeyEvent.KEYCODE_MENU);focusRow("回到看电视");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            assertNull(panel());assertEquals(0,a.systemBacks);assertSame(active,a.session);
+            assertEquals(beforeReset,FamilySettings.load(a).current);assertEquals(chosen,FamilySettings.load(a).saved);
+        }finally{if(controller!=null)teardown();}
+    }
+    @Test public void aFamilyCanChooseThePrimarySubscriptionWithoutLeavingLiveTv() throws Exception {
+        try {
+            setup("w960dp-h540dp-land-television");
+            a.online=false;
+            byte[] one=("#EXTM3U\n#EXTINF:-1 group-title=\"城市\" tvg-chno=\"37\",地方新闻\n"
+                +"https://example.org/a.m3u8\n").getBytes("UTF-8");
+            byte[] two=("#EXTM3U\n#EXTINF:-1 group-title=\"城市\" tvg-chno=\"98\",地方新闻\n"
+                +"https://example.org/b.m3u8\n").getBytes("UTF-8");
+            PersonalFeeds.Item first=PersonalFeeds.save(a,null,"家中清单","https://example.org/a.m3u",true,one);
+            PersonalFeeds.Item second=PersonalFeeds.save(a,null,"备用清单","https://example.org/b.m3u",true,two);
+            a.acceptCatalog(ChannelGuide.load(a));settle();
+            assertEquals(first.id,PersonalLineup.primary(a));
+            LiveSession active=a.session;
+            int tunes=a.tunes;
+            a.openPanel(LiveActivity.PERSONAL);settle();
+            screen(Page.PERSONAL);
+            focusRow(second.id);press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.FEED);
+            focusRow("设为主列表");press(KeyEvent.KEYCODE_DPAD_CENTER);
+            screen(Page.PERSONAL);
+            assertEquals(second.id,PersonalLineup.primary(a));
+            assertSame(active,a.session);assertEquals(tunes,a.tunes);
+            capture("tv-priority");
+            press(KeyEvent.KEYCODE_BACK);
+            assertNull(panel());assertSame(active,a.session);assertEquals(tunes,a.tunes);
+            ChannelGuide.Channel station=StationNumbers.find(a.shown,37);
+            assertNotNull(station);assertEquals("地方新闻",station.name);
+            assertEquals(2,station.sources.size());
+            assertEquals("https://example.org/b.m3u8",station.sources.get(0).url);
+            assertNull(StationNumbers.find(a.shown,98));
+        } finally { if(controller!=null)teardown(); }
+    }
     @Test public void playbackNavigationAcrossDisplays() throws Exception {
         // Read the actual APK before setup installs synthetic subscription services.
         restorePackagedConfig();
@@ -1016,7 +1193,7 @@ public class VsPanelTest {
         assertEquals("设置",current().getFocus());
         a.callback.onQualityAvailable(true);
         a.callback.onVideoFormat("1920×1080 · 25 fps · 标称 4.5 Mbps");
-        press(KeyEvent.KEYCODE_DPAD_DOWN);assertEquals("画面与声音",current().getFocus());
+        focusRow("画面与声音");
         press(KeyEvent.KEYCODE_DPAD_CENTER);screen(Page.PICTURE);capture("tv-picture");
         assertEquals("画面比例",current().getFocus());
         press(KeyEvent.KEYCODE_DPAD_DOWN);press(KeyEvent.KEYCODE_DPAD_CENTER);
@@ -1258,6 +1435,7 @@ public class VsPanelTest {
         settle();screen(Page.MENU);
         capture("tv-mixed");
         assertEquals("直播频道",current().getFocus());
-        press(KeyEvent.KEYCODE_MENU);assertNull(panel());
+        press(KeyEvent.KEYCODE_BACK);assertNull(panel());assertEquals(0,a.systemBacks);
+        assertFalse(a.isFinishing());
     }
 }

@@ -97,7 +97,7 @@ public class EasyViewingTest {
         Node.prefs(app).edit().putBoolean("simple",true).remove("favoritesOnly").commit();
         launch();
         assertTrue(a.simple);assertTrue(a.favoritesOnly);assertEquals(1,a.shown.size());
-        assertEquals(1,a.stationNumber(second));assertEquals(0,a.stationNumber(first));
+        assertEquals(2,a.stationNumber(second));assertEquals(0,a.stationNumber(first));
         a.toggleFavoritesOnly();
         assertTrue(a.simple);assertFalse(a.favoritesOnly);assertEquals(4,a.shown.size());
         launch();
@@ -105,7 +105,7 @@ public class EasyViewingTest {
         assertTrue(ChannelGuide.favorite(app,second.id));
     }
 
-    @Test public void favoritesOnlyUsesVisibleNumbersAndFallsBackWhenNoFavoritesAreVisible(){
+    @Test public void favoritesKeepOriginalNumbersAndFallBackWhenNoFavoritesAreVisible(){
         launch();
         a.choose(second);
         a.toggleFavoritesOnly();
@@ -113,15 +113,17 @@ public class EasyViewingTest {
         a.favorite(second);a.favorite(last);
         if(!a.favoritesOnly)a.toggleFavoritesOnly();
         assertTrue(a.favoritesOnly);assertFalse(a.simple);
-        assertEquals(0,a.stationNumber(first));assertEquals(1,a.stationNumber(second));
-        assertEquals(0,a.stationNumber(third));assertEquals(2,a.stationNumber(last));
-        press(KEYCODE_2);press(KEYCODE_ENTER);
+        assertEquals(0,a.stationNumber(first));assertEquals(2,a.stationNumber(second));
+        assertEquals(0,a.stationNumber(third));assertEquals(4,a.stationNumber(last));
+        press(KEYCODE_1);press(KEYCODE_ENTER);
+        assertEquals(second.id,a.channel.id);
+        press(KEYCODE_4);press(KEYCODE_ENTER);
         assertEquals(last.id,a.channel.id);
         a.hideStation(second);
-        assertEquals(0,a.stationNumber(second));assertEquals(1,a.stationNumber(last));
+        assertEquals(0,a.stationNumber(second));assertEquals(4,a.stationNumber(last));
         a.favorite(last);
         assertEquals(3,a.shown.size());assertEquals(0,a.stationNumber(second));
-        assertEquals(3,a.stationNumber(last));
+        assertEquals(4,a.stationNumber(last));
         assertTrue(ChannelGuide.favorite(a,second.id));
     }
 
