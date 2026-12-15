@@ -25,7 +25,8 @@
       </a>
       <nav aria-label="页内导航">
         <a href="#guide">安装指南</a>
-        <a href="#faq">常见问题</a>
+        <a class="common" href="#faq">常见问题</a>
+        <a class="family" href="family/">公益站</a>
         <a class="code" href="https://github.com/aookapp/kankan/tree/release/community" aria-label="GitHub 项目源码">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.59.11.8-.25.8-.56v-2.18c-3.26.71-3.94-1.38-3.94-1.38-.53-1.35-1.3-1.71-1.3-1.71-1.06-.73.08-.72.08-.72 1.18.08 1.8 1.21 1.8 1.21 1.04 1.8 2.75 1.28 3.42.98.11-.76.41-1.28.74-1.57-2.6-.29-5.33-1.3-5.33-5.78a4.5 4.5 0 0 1 1.2-3.14c-.12-.3-.52-1.49.11-3.1 0 0 .99-.31 3.22 1.2a11.18 11.18 0 0 1 5.86 0c2.24-1.51 3.22-1.2 3.22-1.2.64 1.61.24 2.8.12 3.1a4.5 4.5 0 0 1 1.2 3.14c0 4.5-2.74 5.48-5.35 5.77.42.36.79 1.08.79 2.18v3.2c0 .31.21.68.81.56A11.7 11.7 0 0 0 12 .6Z"/></svg>
           <span>GitHub</span>
@@ -40,7 +41,7 @@
           <h1 id="intro">看电视，<br>就这么简单。</h1>
           <p>免费开源，安卓电视和手机通用。<br>通用版不内置频道，需自行添加。</p>
           <div class="actions">
-            <a class="primary" id="apk" href="https://github.com/aookapp/kankan/releases/download/v2.0.1/KankanCommunity-2.0.1.apk">
+            <a class="primary" id="apk" href="https://github.com/aookapp/kankan/releases/download/v2.1.0/KankanCommunity-2.1.0.apk">
               <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m17.9 7.95 1.95-3.37a.5.5 0 0 0-.87-.5L17 7.53a12.6 12.6 0 0 0-10 0L5.02 4.08a.5.5 0 0 0-.87.5L6.1 7.95A10.9 10.9 0 0 0 .4 17.6h23.2a10.9 10.9 0 0 0-5.7-9.65M6.7 14a.99.99 0 1 1 0-1.98A.99.99 0 0 1 6.7 14m10.6 0a.99.99 0 1 1 0-1.98.99.99 0 0 1 0 1.98" fill-rule="evenodd"/></svg>
               下载安卓版 APK
             </a>
@@ -49,7 +50,7 @@
               手机扫码
             </a>
           </div>
-          <div class="release"><a href="https://github.com/aookapp/kankan/releases/latest">v2.0.1</a><span>9.5 MiB</span><span>Android 6.0 及以上</span></div>
+          <div class="release"><a href="https://github.com/aookapp/kankan/releases/latest">v2.1.0</a><span>9.5 MiB</span><span>Android 6.0 及以上</span></div>
           <p id="wechat" hidden>如果微信里无法下载，请从右上角菜单选择「在浏览器中打开」。</p>
         </div>
         <figure class="devices" aria-label="看看TV 在电视和手机上的效果">
@@ -78,7 +79,7 @@
         <ol>
           <li><h3>在电视上安装看看TV</h3><p>用电脑下载 APK，复制到 U 盘。把 U 盘插到电视或盒子上，在文件管理器里打开安装包，按系统提示安装。</p></li>
           <li><h3>用手机给电视加台</h3><p>手机和电视连上同一家庭网络。首次打开，选「用手机添加」。用手机扫电视上的码，发送你有权使用的直播链接或 M3U 订阅，再回到电视上核对并保存。</p></li>
-          <li><h3>拿起遥控器，直接选台</h3><p>上下键换台，确认键打开频道列表。台号太小，可以在设置中开启「长辈模式」。</p></li>
+          <li><h3>拿起遥控器，直接选台</h3><p>上下键换台，确认键打开列表，返回键收起列表。可以在「设置」里的「帮爸妈设置」调大字号，记住家里习惯的换台方向。</p></li>
         </ol>
         <figure class="example">
           <img loading="lazy" src="screens/tv-digits.png" alt="电视数字选台界面" width="960" height="540">
@@ -104,6 +105,12 @@
           <details><summary>为什么装好后没有频道？</summary>
             <p>看看TV 是免费的播放器。通用版不附带频道或节目单。请准备自己有权使用的播放地址或 M3U 列表，按<a href="#guide">安装指南</a>添加。已有文件的用户可直接选「导入播放列表」。</p>
           </details>
+          <details><summary>如何教家里长辈换台？</summary>
+            <p>打开<a href="family/practice/?edition=community&amp;icon=sun">遥控器跟练</a>，按提示试试确认、上下和返回。再<a href="family/cards/?edition=community&amp;icon=sun">打印一张看图卡</a>，放在遥控器旁边。两页都可以换成电视上实际的图标。</p>
+          </details>
+          <details><summary>几份订阅放在一起，台号会变吗？</summary>
+            <p>从 2.1.0 起，台号保存在本机。首次升级请核对常用台号。重排列表或隐藏其他台不会重新编号。在「我的频道」选择一份订阅，点「设为主列表」，同组同名的台可以互为备用。软件先用本机列表，更新失败时仍可使用上次保存的频道。</p>
+          </details>
           <details><summary>微信里点了下载没反应，怎么办？</summary>
             <p>在右上角菜单中选择「在浏览器中打开」，再点下载。也可以在电脑打开<a href="https://github.com/aookapp/kankan/releases/latest">版本发布页</a>，在 Assets 里选文件名以 .apk 结尾的安装包。</p>
           </details>
@@ -114,8 +121,8 @@
             <p>网页上的码用于打开下载页。添加频道要扫电视应用里「用手机添加」显示的临时码。请使用同一可信的家庭网络。配对码有效期为 5 分钟，过期后重新打开即可。请勿通过局域网配对页发送含账号或密钥的链接。</p>
           </details>
           <details><summary>如何更新或核对安装包？</summary>
-            <p>从<a href="https://github.com/aookapp/kankan/releases/latest">GitHub 发布页</a>获取最新的通用版，使用相同签名的新版覆盖安装。每个版本都提供文件校验值和签名证书指纹。</p>
-            <p class="hash">v2.0.1 文件 SHA-256<code>b8378ff34bc6ebf74b423f44479efe22adadb89380aaaaa9b6f6c791e77e89ce</code></p>
+            <p>从<a href="https://github.com/aookapp/kankan/releases/latest">GitHub 发布页</a>获取最新的通用版，使用相同签名的新版覆盖安装。播放器免费使用，不需要购买会员或激活码。请核对本页文件摘要和发布页的签名证书指纹。</p>
+            <p class="hash">v2.1.0 文件 SHA-256<code>36be834eecde39a4eab52a22a9be6cbb2c13982e2e684d3e1f1e77189069eaf8</code></p>
           </details>
         </div>
       </div>

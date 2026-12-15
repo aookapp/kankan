@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9f1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="看着图，练习用遥控器打开节目、换台、选台和收起列表。支持本机普通话提示。">
+  <title>遥控器跟练 · 看看电视</title>
+  <link rel="icon" id="favicon" href="../media/tv-wink.png">
+  <link rel="stylesheet" href="practice.css">
+  <script defer src="practice.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" id="home" href="../" aria-label="看看电视首页">
+      <img id="logo" src="../media/tv-wink.png" alt="" width="44" height="44">
+      <span id="brand">看看电视</span>
+    </a>
+    <nav aria-label="练习帮助">
+      <a class="home-link" id="return" href="../">返回首页</a>
+      <a class="print" id="cards" href="../cards/">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM16 11.5h2"/>
+        </svg>
+        打印看图卡
+      </a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <div class="intro">
+      <h1>遥控器跟练</h1>
+      <p>试着按粗框里的键，按错了也没关系。</p>
+    </div>
+    <noscript>要跟着画面练习，请开启浏览器的 JavaScript。也可以直接使用<a href="../cards/">看图卡</a>。</noscript>
+
+    <section class="lesson" aria-label="四步看电视">
+      <div class="display">
+        <div class="tv">
+          <div class="screen">
+            <div id="desktop" role="group" aria-label="电视桌面练习">
+              <div class="toolbar">
+                <span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/>
+                  </svg>
+                  我的应用
+                </span>
+                <small>电视桌面示意</small>
+              </div>
+
+              <div class="apps">
+                <button type="button" class="app album" aria-label="相册" aria-pressed="false" tabindex="-1">
+                  <svg aria-hidden="true" viewBox="0 0 64 64" fill="white">
+                    <circle cx="42" cy="20" r="6"/><path d="M8 49 25 22l13 17 7-9 12 19Z"/>
+                  </svg>
+                </button>
+                <button type="button" class="app music" aria-label="音乐" aria-pressed="false" tabindex="-1">
+                  <svg aria-hidden="true" viewBox="0 0 64 64" fill="white">
+                    <path d="M23 18 49 11V42H44V22L28 26V48L23 49Z"/>
+                    <ellipse cx="19" cy="47" rx="9" ry="7"/><ellipse cx="40" cy="41" rx="9" ry="7"/>
+                  </svg>
+                </button>
+                <button type="button" class="app target" id="player" aria-label="看看电视" aria-pressed="true">
+                  <img id="app-icon" src="../media/tv-wink.png" width="192" height="192" alt="">
+                </button>
+                <button type="button" class="app files" aria-label="文件" aria-pressed="false" tabindex="-1">
+                  <svg aria-hidden="true" viewBox="0 0 64 64">
+                    <path fill="#bbdcff" d="M10 18q0-4 4-4h13l6 6h16q5 0 5 5v20H10Z"/>
+                    <path fill="white" d="M10 24h44v21q0 5-5 5H15q-5 0-5-5Z"/>
+                  </svg>
+                </button>
+                <button type="button" class="app settings" aria-label="设置" aria-pressed="false" tabindex="-1">
+                  <svg aria-hidden="true" viewBox="0 0 64 64" stroke="white" stroke-width="6" fill="none" stroke-linecap="round">
+                    <circle cx="32" cy="32" r="15"/><circle cx="32" cy="32" r="4" fill="white" stroke="none"/>
+                    <path d="M32 10V16M32 48V54M10 32H16M48 32H54M16 16L21 21M43 43L48 48M16 48L21 43M43 21L48 16"/>
+                  </svg>
+                </button>
+              </div>
+              <strong id="app-name">看看电视</strong>
+            </div>
+            <img hidden id="panda" src="../media/panda.webp" alt="全屏播放小熊猫节目">
+            <img hidden id="town" src="../media/town.webp" alt="全屏播放水乡红灯笼节目">
+            <img hidden id="list" src="../media/list.webp" alt="屏幕左边打开频道列表，右边仍显示红灯笼">
+          </div>
+        </div>
+        <ol id="steps" aria-label="练习进度">
+          <li aria-current="step">打开节目</li>
+          <li>换个台</li>
+          <li>打开列表</li>
+          <li>收起列表</li>
+        </ol>
+      </div>
+
+      <div class="guide">
+        <div class="instruction" role="status" aria-atomic="true">
+          <h2 id="action">按中间的确认键</h2>
+          <p id="context">亮框选中小电视了。按中间的确认键，打开节目。</p>
+        </div>
+
+        <div class="remote" role="group" aria-label="模拟遥控器">
+          <div class="ring">
+            <button type="button" id="up" class="key" aria-label="上键"><i></i></button>
+            <button type="button" id="left" class="key" aria-label="左键"><i></i></button>
+            <button type="button" id="ok" class="key want" aria-label="中间的确认键"><i></i></button>
+            <button type="button" id="right" class="key" aria-label="右键"><i></i></button>
+            <button type="button" id="down" class="key" aria-label="下键"><i></i></button>
+          </div>
+          <button type="button" id="back" class="key" aria-label="三角形旁的返回键">
+            <svg viewBox="0 0 50 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M39 27V13H12M21 5l-9 8 9 8"/>
+            </svg><i></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="tools">
+        <div class="buttons">
+          <button type="button" id="speak" aria-label="听语音提示" disabled>
+            <svg width="25" height="25" viewBox="0 0 32 32" aria-hidden="true" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none">
+              <path d="M3 11H9L16 5V27L9 21H3Z" fill="currentColor"/>
+              <path d="M21 10Q27 16 21 22 M25 5Q35 16 25 27"/>
+            </svg>
+            <span id="speak-label">听一听</span>
+          </button>
+          <button type="button" id="quiet" hidden>静音</button>
+          <button type="button" id="restart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="21" height="21" aria-hidden="true">
+              <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>
+            </svg>
+            从头练
+          </button>
+        </div>
+        <p id="voice-state" aria-live="polite">点喇叭后，按步骤听普通话提示。</p>
+      </div>
+    </section>
+
+    <details id="family">
+      <summary>给家人准备练习，换成电视上的图标</summary>
+      <div class="options">
+        <div>
+          <h2>对照家里的电视</h2>
+          <label>应用名称
+            <select id="edition">
+              <option value="family">看看电视</option>
+              <option value="community">看看TV</option>
+            </select>
+          </label>
+          <div id="choices" role="group" aria-label="选一个桌面图标">
+            <button type="button" data-icon="wink" aria-pressed="true"><img src="../media/tv-wink.png" width="56" height="56" alt="橙色眨眼"></button>
+            <button type="button" data-icon="sun" aria-pressed="false"><img src="../media/tv-sun.png" width="56" height="56" alt="黄色双眼"></button>
+            <button type="button" data-icon="retro" aria-pressed="false"><img src="../media/tv-retro.png" width="56" height="56" alt="复古旋钮"></button>
+            <button type="button" data-icon="night" aria-pressed="false"><img src="../media/tv-night.png" width="56" height="56" alt="蓝紫夜间"></button>
+            <button type="button" data-icon="mint" aria-pressed="false"><img src="../media/tv-mint.png" width="56" height="56" alt="薄荷微笑"></button>
+          </div>
+          <p>换好图标后，练习从第一步开始。打印的看图卡也会跟着换。</p>
+        </div>
+        <div>
+          <h2>先陪长辈做一遍</h2>
+          <p>圆点贴在确认键旁，三角贴在返回键旁。不要盖住按键。看不清时可以用凸点贴。</p>
+          <p>如果开机已经看见节目，可以直接看。亮框移错时，按左右键把它移回小电视。</p>
+          <p>可以轻点画面里的遥控器，或用键盘方向键、回车和退格键练习。真实遥控器的按键位置可能不同。</p>
+        </div>
+      </div>
+    </details>
+    <footer>这里是模拟练习，不连接家里的电视。语音仅用设备上的普通话声音，不调用麦克风。</footer>
+  </main>
+</body>
+</html>

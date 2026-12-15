@@ -21,6 +21,15 @@ test('the public download is the same versioned Community APK as both READMEs', 
         assert.ok(readme(filename).includes('(' + apk + ')'), filename);
     }
     assert.match(page, /通用版不内置频道/);
+    assert.ok(page.includes('v' + release[1] + ' 文件 SHA-256<code>'));
+    if (process.env.KANKAN_RELEASE_APK) {
+        const file = process.env.KANKAN_RELEASE_APK;
+        const bytes = fs.readFileSync(file);
+        const digest = require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+        assert.equal(path.basename(file), new URL(apk).pathname.split('/').pop());
+        assert.ok(page.includes('<span>' + (bytes.length / 1048576).toFixed(1) + ' MiB</span>'));
+        assert.ok(page.includes('<code>' + digest + '</code>'));
+    }
     assert.match(page, /SHA-256<code>[0-9a-f]{64}<\/code>/);
     assert.doesNotMatch(page, /https?:\/\/[^" '<>]+\.(?:m3u8?|xml)(?:["?#<\s]|$)/i);
 });
@@ -47,7 +56,10 @@ test('every in-page link, control and local asset resolves under the project pat
         }
         assert.ok(url.pathname.startsWith(base.pathname), target);
         const file = url.pathname.slice(base.pathname.length);
-        if (file) assert.ok(fs.statSync(path.join(docs, file)).isFile(), target);
+        if (file) {
+            const local = file.endsWith('/') ? file + 'index.html' : file;
+            assert.ok(fs.statSync(path.join(docs, local)).isFile(), target);
+        }
     }
     new Script(fs.readFileSync(path.join(docs, 'download', 'site.js'), 'utf8'));
 });

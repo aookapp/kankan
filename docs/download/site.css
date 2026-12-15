@@ -205,6 +205,9 @@ dialog p { margin: 1rem 0 .4rem; font-size: 1rem }
   .primary svg { display: none }
   .release span::before { margin-inline: .4rem }
 }
+nav .family { color: inherit; font-weight: 700 }
+.manual p a, .help p a { color: var(--ink); text-decoration: underline; text-underline-offset: .18em }
+@media (max-width: 38rem) { nav .common { display: none } }
 @media (forced-colors: active) {
   .switch button[aria-pressed="true"], .primary, .save { outline: 2px solid currentColor }
 }

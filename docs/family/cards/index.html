@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9f1">
+  <meta name="referrer" content="no-referrer">
+  <title>遥控器看图卡 · 看看电视</title>
+  <meta name="description" content="给家里人打印一张看图卡。对照电视图标，认准确认键和返回键，跟着四幅图练习打开节目、换台和收起列表。">
+  <link rel="stylesheet" href="cards.css">
+  <script defer src="cards.js"></script>
+</head>
+<body>
+  <header class="tools">
+    <nav aria-label="帮助页面">
+      <a id="home" href="../">回到首页</a>
+      <a id="practice" href="../practice/">跟着声音练一遍</a>
+    </nav>
+    <h1>遥控器看图卡</h1>
+    <p>先对照家里的电视，选好应用名称和图标。打印后放在遥控器旁边。</p>
+    <div class="choices" hidden>
+      <label>应用名称
+        <select id="edition">
+          <option value="family">看看电视</option>
+          <option value="community">看看TV</option>
+        </select>
+      </label>
+      <label>桌面图标
+        <select id="icon">
+          <option value="wink">橙色眨眼</option>
+          <option value="sun">黄色双眼</option>
+          <option value="retro">复古旋钮</option>
+          <option value="night">蓝紫夜间</option>
+          <option value="mint">薄荷微笑</option>
+        </select>
+      </label>
+      <button type="button" id="print">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11h2"/>
+        </svg>打印或保存 PDF
+      </button>
+    </div>
+    <p id="ready" class="note" role="status" aria-live="polite">建议使用 A4 纵向，缩放 100%，关闭浏览器页眉和页脚。</p>
+    <noscript><p>当前显示看看电视的橙色图标。启用 JavaScript 后可切换版本和图标。</p></noscript>
+  </header>
+
+  <svg class="symbols" aria-hidden="true" width="0" height="0">
+    <defs>
+      <g id="remote" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="2" width="76" height="108" rx="18" fill="#f0f3f7" stroke="#14213d" stroke-width="1.5"/>
+        <circle cx="41" cy="43" r="32" fill="white" stroke="#14213d" stroke-width="1.4"/>
+        <path d="M36 22L41 18L46 22M36 64L41 68L46 64M20 38L16 43L20 48M62 38L66 43L62 48" fill="none" stroke="#516179" stroke-width="2.5"/>
+        <circle cx="41" cy="43" r="12.5" fill="white" stroke="#516179" stroke-width="1.3"/>
+        <circle cx="41" cy="43" r="7" fill="#ff731e" stroke="#14213d" stroke-width="1.1"/>
+        <rect x="13" y="80" width="31" height="22" rx="8" fill="white" stroke="#516179" stroke-width="1.3"/>
+        <path d="M35 96V88H22M26 84L22 88L26 92" fill="none" stroke="#14213d" stroke-width="2.1"/>
+        <path d="M58 82L67 98H49Z" fill="#4278cf" stroke="#14213d" stroke-width="1.2"/>
+      </g>
+      <g id="next"><path d="M1 7h17" stroke="#14213d" stroke-width="2.6"/><path d="M14 1L24 7L14 13Z" fill="#14213d"/></g>
+      <g id="dot"><circle cx="12" cy="12" r="10" fill="#ff731e" stroke="#14213d" stroke-width="1.1"/></g>
+      <g id="triangle"><path d="M12 1.8L23 21.5H1Z" fill="#4278cf" stroke="#14213d" stroke-width="1.2" stroke-linejoin="round"/></g>
+    </defs>
+  </svg>
+
+  <main class="paper">
+    <div class="brand">
+      <div class="marks">
+        <img class="square" data-logo src="../media/tv-wink.png" width="192" height="192" alt="看看电视，橙色眨眼方图标">
+        <img id="banner" src="../media/banner-family-wink.png" width="320" height="180" alt="看看电视，橙色眨眼电视横幅">
+      </div>
+      <div>
+        <h2 id="product">看看电视</h2>
+        <p>先找这个图标</p>
+        <span>方的、长的，都是它。</span>
+      </div>
+    </div>
+    <ol>
+      <li>
+        <div class="caption"><h3>打开节目</h3><p>亮框选好，按中间确认键</p></div>
+        <div class="action">
+          <div class="tv home">
+            <svg viewBox="0 0 160 90" aria-hidden="true">
+              <rect width="160" height="90" fill="#101e40"/>
+              <path d="M7 11L13 6L19 11H18V15H14V12H12V15H8V11Z" fill="#d6e2f6"/>
+              <text x="22" y="14.5" font-size="7.5" font-weight="700" fill="#d6e2f6">应用</text>
+              <path stroke="#d6e2f6" stroke-width="2" d="M140 15V12M144 15V10M148 15V8"/>
+              <path stroke="#516179" stroke-width=".7" d="M8 20H152"/>
+              <rect x="4" y="43" width="20" height="20" rx="4" fill="#316b95"/>
+              <circle cx="17" cy="49" r="1.8" fill="white"/>
+              <path d="M7 58L12 50L16 55L18 52L21 58Z" fill="white"/>
+              <rect x="28" y="43" width="20" height="20" rx="4" fill="#724872"/>
+              <circle cx="34" cy="57" r="2.3" fill="white"/>
+              <circle cx="42" cy="55" r="2.3" fill="white"/>
+              <path d="M36 57V49L44 47V55" fill="none" stroke="white" stroke-width="2.2"/>
+              <rect x="112" y="43" width="20" height="20" rx="4" fill="#406f66"/>
+              <path fill="white" d="M115 48H120L122 50H129V58H115Z"/>
+              <path stroke="#406f66" d="M116 52H128"/>
+              <rect x="136" y="43" width="20" height="20" rx="4" fill="#53637e"/>
+              <path stroke="white" stroke-width="2.5" d="M139 53H153M146 46V60M141 48L151 58M141 58L151 48"/>
+              <circle cx="146" cy="53" r="5.7" fill="white"/>
+              <circle cx="146" cy="53" r="2.7" fill="#53637e"/>
+              <rect x="53" y="26" width="54" height="54" rx="8" fill="#ffd346"/>
+              <rect x="55.8" y="28.8" width="48.4" height="48.4" rx="7" fill="#08112a"/>
+              <rect x="58.2" y="31.2" width="43.6" height="43.6" rx="6" fill="white"/>
+              <rect x="62" y="35" width="36" height="36" rx="5" fill="#07102b"/>
+            </svg>
+            <img data-logo src="../media/tv-wink.png" width="192" height="192" alt="电视桌面上，亮框选中正中的看看电视图标">
+          </div>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="remote" viewBox="0 0 82 112" role="img" aria-label="按遥控器正中的确认键">
+            <use href="#remote"/><circle cx="41" cy="43" r="13.6" fill="none" stroke="#14213d" stroke-width="4.6"/>
+          </svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <div class="tv"><img src="../media/panda.webp" width="960" height="540" alt="节目打开，出现小熊猫"></div>
+        </div>
+      </li>
+      <li>
+        <div class="caption"><h3>换个台</h3><p>按一下上键</p></div>
+        <div class="action">
+          <div class="tv"><img src="../media/panda.webp" width="960" height="540" alt="正在看小熊猫"></div>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="remote" viewBox="0 0 82 112" role="img" aria-label="按方向键中朝上的一个">
+            <use href="#remote"/><rect x="27" y="10.6" width="28" height="18.6" rx="8" fill="#fff2bc" stroke="#14213d" stroke-width="4"/>
+            <path d="M36 22L41 18L46 22" fill="none" stroke="#14213d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/>
+          </svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <div class="tv"><img src="../media/town.webp" width="960" height="540" alt="换台后看到水乡的红灯笼"></div>
+        </div>
+      </li>
+      <li>
+        <div class="caption"><h3>打开列表</h3><p>再按一下中间的确认键</p></div>
+        <div class="action">
+          <div class="tv"><img src="../media/town.webp" width="960" height="540" alt="正在看红灯笼"></div>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="remote" viewBox="0 0 82 112" role="img" aria-label="再按一次中间的确认键">
+            <use href="#remote"/><circle cx="41" cy="43" r="13.6" fill="none" stroke="#14213d" stroke-width="4.6"/>
+          </svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <div class="tv"><img src="../media/list.webp" width="960" height="540" alt="画面左边出现频道列表"></div>
+        </div>
+      </li>
+      <li>
+        <div class="caption"><h3>收起列表</h3><p>按三角形旁边的返回键</p></div>
+        <div class="action">
+          <div class="tv"><img src="../media/list.webp" width="960" height="540" alt="左边还有频道列表"></div>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="remote" viewBox="0 0 82 112" role="img" aria-label="按三角标记旁有弯箭头的返回键">
+            <use href="#remote"/><rect x="13" y="80" width="31" height="22" rx="8" fill="#fff2bc" stroke="#14213d" stroke-width="4.2"/>
+            <path d="M35 96V88H22M26 84L22 88L26 92" fill="none" stroke="#14213d" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <div class="tv"><img src="../media/town.webp" width="960" height="540" alt="列表收起，红灯笼继续全屏播放"></div>
+        </div>
+      </li>
+    </ol>
+    <footer>
+      <p>粗框表示要按的键。家人可剪下对应标记，贴在按键旁边，别盖住按键。</p>
+      <div class="stickers">
+        <div>确认键旁
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot"/></svg>
+        </div>
+        <div>返回键旁
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle"/></svg>
+        </div>
+      </div>
+    </footer>
+  </main>
+  <p class="tips">请先帮家人配好有权使用的频道。桌面、节目和遥控器仅作示意。开机后已出现节目，可以直接看。</p>
+</body>
+</html>

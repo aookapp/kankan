@@ -1,6 +1,6 @@
 # Kankan TV
 
-**[Download and setup (中文)](https://aookapp.github.io/kankan/)** · [Direct APK download](https://github.com/aookapp/kankan/releases/download/v2.0.1/KankanCommunity-2.0.1.apk) · [Release notes and checksums](https://github.com/aookapp/kankan/releases/latest) · [Player source](https://github.com/aookapp/kankan/tree/release/community) · [简体中文](README.md)
+**[Download and setup (中文)](https://aookapp.github.io/kankan/)** · [Family guide (中文)](https://aookapp.github.io/kankan/family/) · [Direct APK download](https://github.com/aookapp/kankan/releases/download/v2.1.0/KankanCommunity-2.1.0.apk) · [Release notes and checksums](https://github.com/aookapp/kankan/releases/latest) · [Player source](https://github.com/aookapp/kankan/tree/release/community) · [简体中文](README.md)
 
 [![Kankan TV on a phone and a TV](./docs/screens/cover.jpg)](./docs/screens.en.md)
 
@@ -9,6 +9,10 @@
 ## Watching on a TV
 
 Use **Up** and **Down** to change channels. Press **OK** to browse while the video stays visible. Press **Menu** to pause or return to the previous channel.
+
+**New in 2.1.0** — Keep familiar channel numbers on this device, choose a primary playlist and combine matching channels in the same group. The player starts with your saved list and keeps it if a refresh fails. **帮爸妈设置** lets you save and restore the household’s text size, tuning direction and screen fit.
+
+[Practice with the remote](https://aookapp.github.io/kankan/family/practice/?edition=community&icon=sun) · [Print a picture guide](https://aookapp.github.io/kankan/family/cards/?edition=community&icon=sun) (Chinese)
 
 <p align="center">
   <a href="./docs/screens/tv-channels.png"><img src="./docs/screens/tv-channels.png" width="48%" alt="TV channel groups alongside the video"></a>

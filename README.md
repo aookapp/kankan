@@ -1,6 +1,6 @@
 # 看看TV
 
-**[官网下载与安装指南](https://aookapp.github.io/kankan/)**　·　[直接下载 APK](https://github.com/aookapp/kankan/releases/download/v2.0.1/KankanCommunity-2.0.1.apk)　·　[版本说明和校验文件](https://github.com/aookapp/kankan/releases/latest)　·　[播放器源码](https://github.com/aookapp/kankan/tree/release/community)　·　[English](README.en.md)
+**[官网下载与安装指南](https://aookapp.github.io/kankan/)**　·　[家庭公益站](https://aookapp.github.io/kankan/family/)　·　[直接下载 APK](https://github.com/aookapp/kankan/releases/download/v2.1.0/KankanCommunity-2.1.0.apk)　·　[版本说明和校验文件](https://github.com/aookapp/kankan/releases/latest)　·　[播放器源码](https://github.com/aookapp/kankan/tree/release/community)　·　[English](README.en.md)
 
 [![看看TV 的手机播放页和电视选台界面](./docs/screens/cover.jpg)](./docs/screens.md)
 
@@ -9,6 +9,12 @@
 ## 电视上，按熟悉的键就能换台
 
 按**上下键**换台，按**确认键**打开频道列表。左边找台，右边的节目接着播。按**菜单键**可以暂停或回到上一个台。
+
+**2.1.0 会在本机记住台号。** 第一次升级请核对常看的台号。以后隐藏其他台、重排或刷新列表，原来的号仍可用。打开「帮爸妈设置」，还能记住和恢复字号、换台方向和画面比例。
+
+有多份订阅时，在「我的频道」选择主列表。同组同名的台可以共用备用线路。打开先用本机列表，后台刷新失败也能保留上次的频道。
+
+[陪长辈练习遥控器](https://aookapp.github.io/kankan/family/practice/?edition=community&icon=sun)　·　[打印一张看图卡](https://aookapp.github.io/kankan/family/cards/?edition=community&icon=sun)
 
 <p align="center">
   <a href="./docs/screens/tv-channels.png"><img src="./docs/screens/tv-channels.png" width="48%" alt="电视分组列表，左侧选择自然观察，右侧保留播放画面"></a>
