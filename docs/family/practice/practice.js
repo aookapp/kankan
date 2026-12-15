@@ -6,7 +6,15 @@
   const keys = Array.from(document.querySelectorAll('.key'));
   const steps = Array.from(byId('steps').children);
   const icons = Array.from(document.querySelectorAll('[data-icon]'));
-  const params = new URLSearchParams(location.search);
+  // Some embedded browsers expose location.search but no URLSearchParams.
+  const params = typeof URLSearchParams === 'function' ? new URLSearchParams(location.search) : {
+    get(name) {
+      const pair = location.search.slice(1).split('&').find(item => item.indexOf(name + '=') === 0);
+      if (!pair) return null;
+      try { return decodeURIComponent(pair.slice(name.length + 1)); }
+      catch (error) { return null; }
+    }
+  };
   const edition = byId('edition');
   const player = apps.indexOf(byId('player'));
   edition.value = params.get('edition') === 'community' ? 'community' : 'family';
@@ -36,7 +44,7 @@
     if (!synth || typeof window.SpeechSynthesisUtterance !== 'function') return null;
     try {
       return synth.getVoices().find(voice => voice.localService === true && /^zh[-_](Hans[-_])?CN$/i.test(voice.lang));
-    } catch {
+    } catch (error) {
       return null;
     }
   }
@@ -81,7 +89,7 @@
       };
       currentSpeech = phrase;
       synth.speak(phrase);
-    } catch {
+    } catch (error) {
       updateVoiceState(true);
     }
   }

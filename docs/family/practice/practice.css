@@ -7,8 +7,8 @@
   --muted: #525e73;
   --blue: #265bb2;
   --remote: 15rem;
-  color: var(--ink);
-  background: var(--paper);
+  color: #14213d;
+  background: #fff9f1;
   font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   line-height: 1.6;
   text-size-adjust: 100%;
@@ -47,8 +47,9 @@ nav a { padding: .7rem 0; font-weight: 650 }
 nav a:hover { text-decoration: underline; text-underline-offset: .27em }
 .print { margin-left: 2rem }
 .print svg, .buttons svg { margin-right: .48rem }
-.intro { gap: 1.2rem; padding: 1.85rem 0 1.45rem; flex-wrap: wrap }
-h1 { font-size: clamp(1.8rem, 3.2vw, 2.55rem); letter-spacing: -.04em; line-height: 1.23 }
+.intro { padding: 1.25rem 0 .85rem; margin: 0 -.6rem; flex-wrap: wrap }
+.intro > * { margin: .6rem }
+h1 { font-size: 2rem; font-size: clamp(1.8rem, 3.2vw, 2.55rem); letter-spacing: -.04em; line-height: 1.23 }
 .intro p, .options p, footer, #voice-state { color: var(--muted) }
 .intro p { font-size: 1.12rem }
 noscript { display: block; padding: 1rem 0 }
@@ -58,7 +59,7 @@ noscript a { text-decoration: underline }
   display: grid;
   grid-template-areas: "display guide" "tools guide";
   grid-template-columns: minmax(0, 1.86fr) minmax(19rem, 1fr);
-  gap: 1.5rem 4%;
+  grid-gap: 1.5rem 4%;
   align-items: center;
 }
 .display { grid-area: display; min-width: 0 }
@@ -92,12 +93,13 @@ noscript a { text-decoration: underline }
   container-type: inline-size;
   background: radial-gradient(ellipse 95% 130% at 65% 0, #334d7e, transparent), #0d1630;
   color: #fff;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .toolbar {
   position: absolute;
-  inset: 7% 6% auto;
+  top: 7%; left: 6%; right: 6%;
   font-size: 1.24rem;
   font-size: clamp(.85rem, 3.5cqw, 1.6rem);
   font-weight: 700;
@@ -107,6 +109,7 @@ noscript a { text-decoration: underline }
 .apps { display: flex; align-items: center; justify-content: space-between; width: 87% }
 .app {
   position: relative;
+  overflow: visible;
   width: 15%;
   height: 0;
   padding-bottom: 15%;
@@ -136,13 +139,15 @@ noscript a { text-decoration: underline }
 .app[aria-pressed="true"]:focus-visible { outline: none }
 #app-name {
   position: absolute;
-  bottom: 7%;
+  bottom: 7%; left: 0; right: 0;
+  text-align: center;
   font-size: 1.4rem;
   font-size: clamp(.95rem, 4.1cqw, 1.9rem);
   color: #fff0c0;
   line-height: 1.25;
 }
-#steps { justify-content: center; margin-top: 7%; padding: 0; list-style: none; gap: .6rem }
+#steps { justify-content: center; margin-top: 7%; padding: 0; list-style: none }
+#steps li + li { margin-left: .6rem }
 #steps li {
   flex: 1;
   text-align: center;
@@ -157,9 +162,10 @@ noscript a { text-decoration: underline }
 
 .guide { grid-area: guide; min-width: 0; text-align: center }
 .instruction { margin: 0 auto 1.7rem }
-.instruction h2 { font-size: clamp(1.5rem, 2.4vw, 2rem); letter-spacing: -.04em; line-height: 1.35 }
+.instruction h2 { font-size: 1.6rem; font-size: clamp(1.5rem, 2.4vw, 2rem); letter-spacing: -.04em; line-height: 1.35 }
 .instruction p { margin-top: .5rem; color: var(--muted); font-size: 1.06rem; min-height: 3.2em; text-wrap: balance }
 .remote {
+  width: 15rem;
   width: var(--remote);
   margin: 0 auto;
   padding: 1em .76em .95em;
@@ -167,6 +173,7 @@ noscript a { text-decoration: underline }
   border-radius: 3.15em;
   background: #e9edf2;
   box-shadow: inset 0 .28em .1em #fff, 0 .38em 0 #b3bfcd, 0 1.3em 2.2em -1.4em #13223880;
+  font-size: 1.07rem;
   font-size: calc(var(--remote) / 14);
 }
 .ring {
@@ -215,18 +222,18 @@ noscript a { text-decoration: underline }
   display: flex;
   width: 7.4em;
   height: 3.3em;
-  gap: .75em;
   margin: 1.1em auto 0 1.2em;
 }
 #back svg { border-radius: 1em; border: .14em solid var(--ink); background: white; width: 4.8em; padding: .35em }
-#back i { border-left: 1em solid transparent; border-right: 1em solid transparent; border-bottom: 1.72em solid #2966bd }
+#back i { margin-left: .75em; border-left: 1em solid transparent; border-right: 1em solid transparent; border-bottom: 1.72em solid #2966bd }
 .ring .want, #back.want svg { background: #fff0ae; box-shadow: 0 0 0 .32em var(--ink) }
 .ring .key[aria-disabled="true"] { opacity: .63; cursor: default }
 .key:active:not([aria-disabled="true"]) { background: #ffdd92 }
 .key:focus-visible { outline-offset: .4em }
 .tools { grid-area: tools; min-width: 0 }
-.buttons { flex-wrap: wrap; gap: .6rem }
+.buttons { flex-wrap: wrap; margin: -.3rem }
 .buttons button {
+  margin: .3rem;
   padding: .75rem 1.2rem;
   background: #fff;
   border: 1px solid #bdc3cd;
@@ -239,33 +246,33 @@ noscript a { text-decoration: underline }
 #speak:disabled { cursor: default; background: transparent; border-color: #c4c4c4; color: #6d7280 }
 .buttons button:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--ink) }
 #voice-state { margin-top: .6rem; font-size: .96rem; line-height: 1.5; min-height: 1.5em }
-#family { margin-top: 2.8rem; border-block: 1px solid var(--line) }
-summary { font-size: 1.13rem; font-weight: 690; padding-block: 1.3rem }
-.options { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; padding: .5rem 0 2rem }
+#family { margin-top: 2.8rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line) }
+summary { font-size: 1.13rem; font-weight: 690; padding: 1.3rem 0 }
+.options { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 6%; padding: .5rem 0 2rem }
 .options h2 { font-size: 1.15rem }
 .options p, .options label { margin-top: .8rem }
 select { border-radius: .6rem; padding: .4rem .8rem; background: white; margin-left: .75rem; border: 1px solid #aeb7c3; min-height: 46px }
-#choices { margin-top: 1.15rem; gap: .65rem; flex-wrap: wrap }
-#choices button { border-radius: 27%; padding: 3px; width: 3.8rem }
+#choices { margin: .825rem -.325rem -.325rem; flex-wrap: wrap }
+#choices button { margin: .325rem; border-radius: 27%; padding: 3px; width: 3.8rem }
 #choices button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink) }
 #choices img { width: 100%; height: auto }
 footer { padding: 1.55rem 0 2rem; font-size: .95rem }
 
 @media(max-width:68rem) {
   :root { --remote: 13.4rem }
-  .lesson { gap: 1rem 3%; grid-template-columns: minmax(0,1.75fr) minmax(17rem,1fr) }
+  .lesson { grid-gap: 1rem 3%; grid-template-columns: minmax(0,1.75fr) minmax(17rem,1fr) }
   .wrap { width: 93% }
   .app[aria-pressed="true"] { box-shadow: 0 0 0 3px white, 0 0 0 5px #101c38, 0 0 0 8px var(--gold), 0 0 22px #ffaa339c }
   .app[aria-pressed="true"]::after { top: calc(100% + 12px) }
-  .buttons button { font-size: 1rem; padding-inline: 1.05rem }
+  .buttons button { font-size: 1rem; padding-left: 1.05rem; padding-right: 1.05rem }
 }
 @media(max-height:43rem) and (min-width:51rem) {
   :root { --remote: 11.75rem }
   header { min-height: 4.25rem }
-  .intro { padding: .9rem 0 }
+  .intro { padding: .3rem 0 }
   .intro h1 { font-size: 1.75rem }
-  .lesson { gap: .75rem 3%; grid-template-columns: minmax(0,1.52fr) minmax(17rem,1fr) }
-  .display { max-width: 65vh; max-width: min(100%, 82vh); justify-self: center; width: 100% }
+  .lesson { grid-gap: .75rem 3%; grid-template-columns: minmax(0,1.52fr) minmax(17rem,1fr) }
+  .display { max-width: 82vh; justify-self: center; width: 100% }
   .instruction { margin-bottom: .8rem }
   .instruction p { margin-top: .2rem; min-height: 1.5em; font-size: 1rem }
   .buttons button { min-height: 3rem; padding: .6rem 1rem }
@@ -275,116 +282,164 @@ footer { padding: 1.55rem 0 2rem; font-size: .95rem }
   #steps { margin-top: 5.3% }
   #family { margin-top: 2rem }
 }
-@media(max-width:51rem) and (min-height:33rem), (max-width:39rem) {
-  :root { --remote: 12.4rem }
-  .wrap { width: 90%; max-width: 36rem }
-  .lesson { grid-template-columns: minmax(0,1fr); grid-template-areas: "display" "tools" "guide"; gap: 1.1rem }
-  .tools { text-align: center }
-  .display { width: 100% }
-  .intro { justify-content: center; padding: 1.25rem 0 .85rem; gap: .3rem 1rem }
-  .intro h1 { font-size: 1.55rem }
-  .intro p { font-size: .96rem }
-  .buttons { justify-content: center }
-  .instruction { margin-bottom: .9rem }
-  .instruction p { min-height: auto; font-size: 1rem; margin-top: .18rem }
-  #steps { gap: .28rem }
-  #steps li { font-size: .92rem; border-width: .24rem; padding-top: .32rem }
-  #choices { gap: .5rem }
-  #choices button { width: min(16%, 3.25rem) }
-  .options { grid-template-columns: 1fr; gap: 1.8rem }
-  #family { margin-top: 2rem }
+/* Embedded browsers may have grid but no flex gap, inset or container units.
+   Keep the screen in document order above the keys; voice controls come after. */
+@media (max-width:816px), (orientation:landscape) and (max-height:528px) {
+  .wrap { width: 92%; max-width: 36rem }
+  header { min-height: 52px }
+  .brand { font-size: 1.15rem; line-height: 1.25 }
+  .brand img { width: 34px; height: 34px; margin-right: 7px }
+  nav a { padding: 6px 0; line-height: 1.25 }
+  .print { min-height: 44px; margin-left: 1rem; font-size: .94rem }
+  .print svg { width: 20px; height: 20px; margin-right: 5px }
+  .intro {
+    position: absolute; width: 1px; height: 1px;
+    margin: 0; padding: 0; overflow: hidden; clip: rect(0,0,0,0)
+  }
+  .lesson { display: block; padding-top: 12px }
+  .display { width: 100%; max-width: 50vh; margin: 0 auto }
+  .toolbar { top: 7%; line-height: 1.25; font-size: 15px }
+  #app-name { font-size: 16px }
+  .app[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px white, 0 0 0 4px #101c38, 0 0 0 6px #ffca57;
+  }
+  .app[aria-pressed="true"]::after {
+    top: calc(100% + 8px); left: calc(50% - 4px);
+    border-left-width: 4px; border-right-width: 4px; border-bottom-width: 5px;
+  }
+  .app[aria-pressed="false"]::before {
+    content: ""; position: absolute; top: -5px; bottom: -5px; left: -4px; right: -4px;
+  }
+  #steps { margin-top: 5% }
+  #steps li + li { margin-left: 5px }
+  #steps li { min-width: 0; font-size: .9rem; line-height: 1.35; padding-top: 4px; border-width: 4px }
+  .guide { margin: 10px auto 0 }
+  .instruction { margin-bottom: 9px }
+  .instruction h2 { font-size: 1.42rem; line-height: 1.3 }
+  .instruction p { min-height: 2.8em; margin-top: 4px; font-size: 1rem; line-height: 1.4 }
+
+  /* The remote geometry is independent of system font scaling. Even at 320px
+     the direction hit areas are 48px or larger, separate from the centre key. */
+  .remote { width: 214px; font-size: 16px; padding: 11px 8px; border-width: 2px }
+  .ring { width: 192px; height: 192px; border-width: 2px }
+  .ring .key, #back { min-width: 48px; min-height: 48px }
+  #ok { width: 66px; height: 66px }
+  #back { width: 124px; height: 52px; margin: 10px auto 0 }
+  #back svg { height: 48px; width: 68px; flex-shrink: 0 }
+  .tools { margin-top: 18px; text-align: center }
+  .buttons { justify-content: center; margin: -3px }
+  .buttons button { margin: 3px; min-height: 48px; padding: 6px 12px; line-height: 1.3; font-size: 1rem; border-radius: 12px }
+  .buttons svg { width: 20px; height: 20px; margin-right: 5px }
+  #voice-state { margin-top: 7px; font-size: .9rem; line-height: 1.4 }
+  #family { margin-top: 1.35rem }
+  summary { font-size: 1rem; padding: 1rem 0 }
+  .options { display: block; padding-bottom: 1.25rem }
+  .options > div + div { margin-top: 1.6rem }
+  .options label { flex-wrap: wrap }
+  select { min-width: 0; max-width: 94% }
+  #choices { margin: 12px -4px -4px }
+  #choices button { margin: 4px; width: 16%; max-width: 56px; min-width: 44px }
 }
-@media(max-width:37rem) {
-  header { min-height: 4.05rem }
-  .brand { font-size: 1.22rem }
-  .brand img { width: 2.2rem; height: auto; margin-right: .45rem }
+@media (max-width:592px), (orientation:landscape) and (max-height:528px) {
   .home-link { display: none }
-  .print { margin: 0; font-size: .96rem }
-  .intro { justify-content: flex-start; padding: .9rem 0 }
-  .intro h1 { font-size: 1.23rem }
-  .intro p { padding: 0; font-size: .87rem }
-  .buttons { gap: .4rem }
-  .buttons button { min-height: 48px; font-size: 1rem; padding: .47rem .75rem; border-radius: .75rem }
-  .buttons svg { width: 1.2rem; margin-right: .25rem }
-  .toolbar, #app-name { font-size: .96rem }
-  .app[aria-pressed="true"] { box-shadow: 0 0 0 2px white, 0 0 0 4px #101c38, 0 0 0 6px var(--gold) }
-  .app[aria-pressed="true"]::after { top: calc(100% + 8px); left: calc(50% - 4px); border-left-width: 4px; border-right-width: 4px; border-bottom-width: 5px }
-  #voice-state { font-size: .87rem }
-  summary { font-size: 1rem }
-  .tv { padding: 1.25% }
-  .tv::before, .tv::after { height: 5% }
-  .lesson { gap: .86rem }
+  .print { margin-left: 0 }
 }
-@media(max-width:26rem) {
-  .intro p { display: none }
-  .wrap { width: 92% }
-  .buttons button { padding: .45rem .66rem }
-  #steps li { font-size: .86rem }
-  .instruction h2 { font-size: 1.43rem }
-}
-@media(min-width:39.01rem) and (max-height:32.99rem) {
-  :root { --remote: 10rem }
-  .wrap { width: 93% }
-  .brand { font-size: 1rem }
-  .brand img { width: 1.9rem; height: auto }
-  header { min-height: 3.25rem }
-  nav a { padding-block: .5rem; font-size: .9rem }
-  .intro { display: none }
-  .lesson { padding-top: .85rem; gap: .8rem 3%; grid-template-columns: minmax(0, 1.6fr) minmax(15.5rem, 1fr) }
-  .display, .tools { width: 100%; max-width: min(100%, 89vh); justify-self: center }
-  .buttons { flex-wrap: wrap; gap: .37rem; justify-content: center }
-  .buttons button { padding: .4rem .55rem; min-height: 42px; font-size: .94rem }
-  .buttons svg { width: 1.15rem; margin-right: .3rem }
-  #voice-state { font-size: .9rem; text-align: center }
-  #steps { display: none }
-  .instruction { margin-bottom: .6rem }
-  .instruction p { display: none }
-  .instruction h2 { font-size: 1.25rem }
+@media (max-width:387px) {
+  .buttons button { padding-left: 7px; padding-right: 7px }
+  .buttons svg { width: 18px; margin-right: 3px }
+  #steps li { font-size: .83rem }
 }
 
-/* Leave room for the whole remote on a short phone, including its Back key. */
-@media (max-width:50.99rem) and (orientation:portrait) {
-  .intro {
-    position: absolute; overflow: hidden;
-    width: 1px; height: 1px; clip-path: inset(50%);
-  }
-  header { min-height: 3.6rem }
-  .lesson { padding-top: .85rem; row-gap: .75rem }
-  .display { width: min(100%, 52vh); justify-self: center }
-  .instruction { width: 100%; margin-bottom: .66rem }
-  .instruction p { min-height: 3em; text-wrap: pretty }
-  #voice-state { margin-top: .32rem }
-  #steps { margin-top: 6% }
-  .guide { width: 100% }
-  #family { margin-top: 1.4rem }
-}
-@media (max-width:50.99rem) and (orientation:portrait) and (max-height:48rem) {
-  :root { --remote: 11.5rem }
-  .lesson { row-gap: .6rem; padding-top: .55rem }
-  .display { width: min(100%, 48vh) }
-  #steps li { padding-top: .18rem }
-  .instruction p { min-height: auto }
-  .instruction { margin-bottom: .5rem }
-  .buttons button { min-height: 44px; padding-block: .36rem }
-}
-@media (max-width:50.99rem) and (orientation:portrait) and (max-height:42rem) {
-  :root { --remote: 10.5rem }
-  header { min-height: 3rem }
-  .brand img { width: 1.94rem }
-  .display { width: min(100%, 46vh) }
-  .lesson { row-gap: .45rem; padding-top: .35rem }
+/* On a short phone place Back beside the pad instead of shrinking all five keys. */
+@media (max-width:816px) and (max-height:48rem), (orientation:landscape) and (max-height:528px) {
+  header { min-height: 44px }
+  .brand { font-size: 1.08rem }
+  .brand img { width: 30px; height: 30px }
+  .lesson { padding-top: 7px }
+  .display { max-width: 54vh }
+  .guide { margin-top: 7px }
+  .instruction { margin-bottom: 7px }
   .instruction h2 { font-size: 1.28rem }
-  .instruction p { margin: 0; font-size: .95rem; line-height: 1.4 }
-  #steps li { font-size: .83rem }
-  #voice-state { font-size: .85rem; line-height: 1.3; margin-top: .2rem }
-  .ring .key:not(#ok)::after { content: ""; position: absolute; inset: -3px }
-  .buttons button { padding-inline: .5rem }
+  .instruction p { font-size: .95rem; margin-top: 2px }
+  .remote {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; max-width: 304px; padding: 7px 5px;
+    border-radius: 110px 36px 36px 110px; font-size: 15px;
+  }
+  .ring { flex: none; margin: 0; width: 178px; height: 178px }
+  #ok { width: 60px; height: 60px }
+  #back { width: 85px; height: 64px; margin: 0 0 0 10px }
+  #back svg { width: 53px; height: 44px; padding: 4px }
+  #back i { margin-left: 7px; border-left-width: 11px; border-right-width: 11px; border-bottom-width: 20px }
+  .tools { margin-top: 14px }
 }
-@media (max-width:50.99rem) and (orientation:portrait) and (max-height:38rem) {
-  .instruction p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-  .lesson { row-gap: .32rem }
-  .display { width: min(100%, 44vh) }
-  .toolbar, #app-name { font-size: .8rem }
+@media (max-width:816px) and (max-height:39rem), (orientation:landscape) and (max-height:528px) {
+  .instruction p {
+    position: absolute; width: 1px; height: 1px; min-height: 0;
+    margin: 0; overflow: hidden; clip: rect(0,0,0,0)
+  }
+  #steps li { height: 4px; overflow: hidden; padding-top: 0 }
+  .toolbar, #app-name { font-size: 14px }
+  .lesson { padding-top: 5px }
+  .guide { margin-top: 8px }
+}
+@media (max-width:816px) and (max-height:515px) and (orientation:portrait) {
+  .display { max-width: 49vh }
+  .toolbar, #app-name { font-size: 13px }
+}
+
+/* Two columns even on a 568 by 320 screen. Floats also work in older WebViews
+   where grid-template-areas and display: contents are unavailable. */
+@media (min-width:480px) and (max-width:816px) and (orientation:landscape),
+       (min-width:480px) and (max-height:528px) and (orientation:landscape) {
+  .wrap { width: 95%; max-width: 850px }
+  .lesson::after { display: block; content: ""; clear: both }
+  .display, .tools { float: left; width: calc(100% - 235px); max-width: none }
+  .tv { width: 100%; max-width: 101vh; margin: 0 auto }
+  .guide { float: right; width: 218px; margin-top: 0 }
+  .instruction h2 { font-size: 1.16rem; line-height: 1.2 }
+  .instruction { margin-bottom: 6px }
+  .remote {
+    display: block; width: 194px; max-width: 100%; font-size: 15px;
+    padding: 8px 5px; border-radius: 42px;
+  }
+  .ring { width: 178px; height: 178px; margin: auto }
+  #ok { width: 60px; height: 60px }
+  #back { width: 116px; height: 48px; margin: 7px auto 0 }
+  #back svg { width: 62px; height: 44px }
+  #steps li { font-size: .83rem }
+  .tools { margin-top: 11px }
+  .buttons button { padding: 5px 8px; min-height: 44px }
+}
+@media (min-width:480px) and (max-height:360px) and (orientation:landscape) {
+  .lesson { padding-top: 4px }
+  .instruction h2 { font-size: 1.05rem }
+  .instruction { margin-bottom: 4px }
+  .remote { width: 186px; padding: 4px 6px; border-radius: 36px }
+  .ring { width: 168px; height: 168px }
+  #ok { width: 52px; height: 52px }
+  #ok i { width: 29px; height: 29px }
+  #back { margin-top: 5px }
+  .display, .tools { width: calc(100% - 220px) }
+  .guide { width: 210px }
+  .buttons button { font-size: .9rem; padding-left: 6px; padding-right: 6px }
+}
+
+/* In-app browser controls can leave less than 300px in landscape. */
+@media (min-width:480px) and (max-height:310px) and (orientation:landscape) {
+  .display, .tools { width: calc(100% - 276px) }
+  .guide { width: 270px }
+  .remote {
+    display: flex; width: 270px; justify-content: center;
+    padding: 5px; border-radius: 96px 32px 32px 96px;
+  }
+  #back { width: 77px; margin: 0 0 0 8px }
+  #back svg { width: 48px; height: 42px }
+  #back i { margin-left: 6px }
+  .toolbar, #app-name { font-size: 13px }
+}
+@media (max-width:535px) and (max-height:310px) and (orientation:landscape) {
+  .toolbar small, .app[aria-pressed="true"]::after { display: none }
 }
 @media(forced-colors:active) {
   .app[aria-pressed="true"], #choices button[aria-pressed="true"] { outline: 4px solid Highlight }

@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <title>遥控器看图卡 · 看看电视</title>
   <meta name="description" content="给家里人打印一张看图卡。对照电视图标，认准确认键和返回键，跟着四幅图练习打开节目、换台和收起列表。">
-  <link rel="stylesheet" href="cards.css">
-  <script defer src="cards.js"></script>
+  <link rel="stylesheet" href="cards.css?v=211m1">
+  <script defer src="cards.js?v=211m1"></script>
 </head>
 <body>
   <header class="tools">
@@ -74,7 +74,14 @@
         <span>方的、长的，都是它。</span>
       </div>
     </div>
-    <ol>
+    <div class="paging" id="paging" hidden>
+      <div class="switcher" role="group" aria-label="选择看图步骤">
+        <button type="button" id="prev" aria-controls="instructions">上一步</button>
+        <span id="progress" role="status" aria-live="polite" aria-atomic="true"></span>
+        <button type="button" id="next-step" aria-controls="instructions">下一步</button>
+      </div>
+    </div>
+    <ol id="instructions">
       <li>
         <div class="caption"><h3>打开节目</h3><p>亮框选好，按中间确认键</p></div>
         <div class="action">
@@ -106,11 +113,11 @@
             </svg>
             <img data-logo src="../media/tv-wink.png" width="192" height="192" alt="电视桌面上，亮框选中正中的看看电视图标">
           </div>
-          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next" xlink:href="#next"/></svg>
           <svg class="remote" viewBox="0 0 82 112" role="img" aria-label="按遥控器正中的确认键">
-            <use href="#remote"/><circle cx="41" cy="43" r="13.6" fill="none" stroke="#14213d" stroke-width="4.6"/>
+            <use href="#remote" xlink:href="#remote"/><circle cx="41" cy="43" r="13.6" fill="none" stroke="#14213d" stroke-width="4.6"/>
           </svg>
-          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next" xlink:href="#next"/></svg>
           <div class="tv"><img src="../media/panda.webp" width="960" height="540" alt="节目打开，出现小熊猫"></div>
         </div>
       </li>
@@ -118,12 +125,12 @@
         <div class="caption"><h3>换个台</h3><p>按一下上键</p></div>
         <div class="action">
           <div class="tv"><img src="../media/panda.webp" width="960" height="540" alt="正在看小熊猫"></div>
-          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next" xlink:href="#next"/></svg>
           <svg class="remote" viewBox="0 0 82 112" role="img" aria-label="按方向键中朝上的一个">
-            <use href="#remote"/><rect x="27" y="10.6" width="28" height="18.6" rx="8" fill="#fff2bc" stroke="#14213d" stroke-width="4"/>
+            <use href="#remote" xlink:href="#remote"/><rect x="27" y="10.6" width="28" height="18.6" rx="8" fill="#fff2bc" stroke="#14213d" stroke-width="4"/>
             <path d="M36 22L41 18L46 22" fill="none" stroke="#14213d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/>
           </svg>
-          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next" xlink:href="#next"/></svg>
           <div class="tv"><img src="../media/town.webp" width="960" height="540" alt="换台后看到水乡的红灯笼"></div>
         </div>
       </li>
@@ -131,11 +138,11 @@
         <div class="caption"><h3>打开列表</h3><p>再按一下中间的确认键</p></div>
         <div class="action">
           <div class="tv"><img src="../media/town.webp" width="960" height="540" alt="正在看红灯笼"></div>
-          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next" xlink:href="#next"/></svg>
           <svg class="remote" viewBox="0 0 82 112" role="img" aria-label="再按一次中间的确认键">
-            <use href="#remote"/><circle cx="41" cy="43" r="13.6" fill="none" stroke="#14213d" stroke-width="4.6"/>
+            <use href="#remote" xlink:href="#remote"/><circle cx="41" cy="43" r="13.6" fill="none" stroke="#14213d" stroke-width="4.6"/>
           </svg>
-          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next" xlink:href="#next"/></svg>
           <div class="tv"><img src="../media/list.webp" width="960" height="540" alt="画面左边出现频道列表"></div>
         </div>
       </li>
@@ -143,28 +150,34 @@
         <div class="caption"><h3>收起列表</h3><p>按三角形旁边的返回键</p></div>
         <div class="action">
           <div class="tv"><img src="../media/list.webp" width="960" height="540" alt="左边还有频道列表"></div>
-          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next" xlink:href="#next"/></svg>
           <svg class="remote" viewBox="0 0 82 112" role="img" aria-label="按三角标记旁有弯箭头的返回键">
-            <use href="#remote"/><rect x="13" y="80" width="31" height="22" rx="8" fill="#fff2bc" stroke="#14213d" stroke-width="4.2"/>
+            <use href="#remote" xlink:href="#remote"/><rect x="13" y="80" width="31" height="22" rx="8" fill="#fff2bc" stroke="#14213d" stroke-width="4.2"/>
             <path d="M35 96V88H22M26 84L22 88L26 92" fill="none" stroke="#14213d" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next"/></svg>
+          <svg class="next" viewBox="0 0 24 14" aria-hidden="true"><use href="#next" xlink:href="#next"/></svg>
           <div class="tv"><img src="../media/town.webp" width="960" height="540" alt="列表收起，红灯笼继续全屏播放"></div>
         </div>
       </li>
     </ol>
+    <div class="paging" id="more" hidden>
+      <div class="switcher">
+        <button type="button" id="expand" aria-controls="instructions" aria-expanded="false">全部展开</button>
+        <button type="button" id="continue" aria-controls="instructions">接着看</button>
+      </div>
+    </div>
     <footer>
       <p>粗框表示要按的键。家人可剪下对应标记，贴在按键旁边，别盖住按键。</p>
       <div class="stickers">
         <div>确认键旁
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot"/></svg>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot"/></svg>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot" xlink:href="#dot"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot" xlink:href="#dot"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#dot" xlink:href="#dot"/></svg>
         </div>
         <div>返回键旁
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle"/></svg>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle"/></svg>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle" xlink:href="#triangle"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle" xlink:href="#triangle"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#triangle" xlink:href="#triangle"/></svg>
         </div>
       </div>
     </footer>

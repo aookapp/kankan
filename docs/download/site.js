@@ -14,12 +14,29 @@ function chooseGuide(active) {
 choices.forEach((choice) => {
   choice.addEventListener('click', () => chooseGuide(choice));
 });
-chooseGuide(choices[0]);
+// Decide once. Rotating the device must not discard an explicit choice.
+const tv = /Android TV|GoogleTV|Smart-TV|SmartTV|HbbTV|AFT\w+/i.test(navigator.userAgent);
+const phone = !tv && (/iPhone|iPod|Android.+Mobile|Windows Phone/i.test(navigator.userAgent) ||
+  (typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 38rem), (max-width: 56rem) and (max-height: 32rem) and (orientation: landscape)').matches));
+if (phone) {
+  document.documentElement.classList.add('handheld');
+  const guide = document.getElementById('guide');
+  const features = document.getElementById('features');
+  if (guide && features && guide.parentNode === features.parentNode) {
+    features.parentNode.insertBefore(guide, features);
+  }
+}
+chooseGuide(choices[phone ? 1 : 0]);
 picker.hidden = false;
+
+if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+  document.getElementById('apple').hidden = false;
+}
 
 const opener = document.getElementById('open-qr');
 const popup = document.getElementById('qr');
-if (typeof popup.showModal === 'function') {
+if (opener && popup && typeof popup.showModal === 'function') {
   opener.setAttribute('aria-haspopup', 'dialog');
   opener.addEventListener('click', (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

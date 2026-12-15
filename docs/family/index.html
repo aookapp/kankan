@@ -17,8 +17,8 @@
   <meta property="og:image:alt" content="看看电视，两位老人坐在沙发上一起看电视">
   <link rel="icon" type="image/png" href="media/tv-wink.png">
   <link rel="apple-touch-icon" href="media/tv-wink.png">
-  <link rel="stylesheet" href="family.css">
-  <script defer src="family.js"></script>
+  <link rel="stylesheet" href="family.css?v=211m1">
+  <script defer src="family.js?v=211m1"></script>
 </head>
 <body id="home">
   <a class="skip" href="#main">跳到正文</a>
@@ -32,6 +32,7 @@
       <a href="#help">常见问题</a>
     </nav>
     <a class="get" href="../"><img src="media/tv-sun.png" width="24" height="24" alt="">下载通用版</a>
+    <a class="versions" href="#versions">版本与下载<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
   </header>
 
   <main id="main">
@@ -42,9 +43,9 @@
       </picture>
       <div class="wrap">
         <div class="intro">
-          <p class="purpose"><span aria-hidden="true"></span>个人自费维护 · 免费使用 · 无需会员</p>
-          <h1 id="welcome">打开电视，<br>就能看电视<span>。</span></h1>
-          <p class="lede">给爸妈做的免费电视播放器。公益版内置全国和地方线路，拿起遥控器就能选台。</p>
+          <p class="purpose"><span aria-hidden="true"></span><em>个人自费维护</em> · <b>免费使用 · 无需会员</b></p>
+          <h1 id="welcome"><span class="headline">打开电视，<br>就能看电视<span>。</span></span></h1>
+          <p class="lede">公益版内置全国和地方线路，爸妈拿起遥控器就能选台。</p>
           <div class="actions">
             <a class="button primary" href="practice/">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="4"/><circle cx="12" cy="9" r="2.8"/><path d="M10 15h4m-4 3h4"/></svg>跟着练换台
@@ -57,7 +58,7 @@
       </div>
     </section>
 
-    <section class="edition wrap" aria-labelledby="family-title">
+    <section class="edition wrap" id="versions" aria-labelledby="family-title">
       <div class="edition-copy">
         <p class="label edition-name"><img src="media/tv-wink.png" alt="" width="38" height="38">看看电视 · 公益版</p>
         <h2 id="family-title">线路提前配好，<br>爸妈只管换台</h2>
@@ -73,7 +74,7 @@
             <a class="button primary" id="family-apk">下载看看电视公益版</a>
           </div>
         </div>
-        <a class="compare" href="#install"><img width="24" height="24" src="media/tv-sun.png" alt="">有自己的频道？下载黄色「看看TV」通用版</a>
+        <a class="compare" href="#install"><img width="24" height="24" src="media/tv-sun.png" alt="">自备频道？了解黄色通用版</a>
       </div>
       <figure class="network">
         <img src="media/list.webp" alt="电视上打开选台列表，右边的水乡节目继续播放" width="960" height="540" loading="lazy">
@@ -111,25 +112,33 @@
       <div class="lesson">
         <p class="label">陪爸妈练一遍</p>
         <h2 id="how">遥控器，先学这几个键</h2>
-        <p class="tip">从电视桌面找到熟悉的图标，按确认打开。进了节目，照着下面试一试。</p>
+        <p class="tip">在电视桌面找到图标，按确认打开。点下面的按键，看看画面怎么变。</p>
+      </div>
+      <div class="remote">
         <div id="keys" aria-label="看电视的操作示意" role="group">
           <button type="button" aria-pressed="true" data-art="panda">
             <span class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"/></svg></span>
-            <span><strong>上下键，换个台</strong>按一下换一个，想看就停下。</span>
+            <span class="key-short">换台</span>
+            <span class="key-detail"><strong>上下键，换个台</strong><span>按一下换一个，想看就停下。</span></span>
           </button>
           <button type="button" aria-pressed="false" data-art="large">
             <span class="key">OK</span>
-            <span><strong>确认键，挑个台</strong>打开列表，上下挑选，再按确认播放。</span>
+            <span class="key-short">选台</span>
+            <span class="key-detail"><strong>确认键，挑个台</strong><span>打开列表，上下挑选，再按确认播放。</span></span>
           </button>
           <button type="button" aria-pressed="false" data-art="town">
             <span class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h12a5 5 0 0 1 0 10h-3"/></svg></span>
-            <span><strong>返回键，收起列表</strong>有菜单时按一次，往回退一层。</span>
+            <span class="key-short">返回</span>
+            <span class="key-detail"><strong>返回键，收起列表</strong><span>有菜单时按一次，往回退一层。</span></span>
           </button>
           <button type="button" aria-pressed="false" data-art="digits">
             <span class="key">12</span>
-            <span><strong>记得台号，直接按数字</strong>没有数字键，可以在菜单里选「数字选台」。</span>
+            <span class="key-short">台号</span>
+            <span class="key-detail"><strong>记得台号，直接按数字</strong><span>没有数字键，可以在菜单里选「数字选台」。</span></span>
           </button>
         </div>
+        <p id="key-hint" aria-live="polite" aria-atomic="true"></p>
+        <p id="demo-error" role="status" hidden>画面没有加载成功，请再按一次。</p>
       </div>
       <figure class="demo">
         <div class="tv" aria-live="polite" aria-atomic="true"><img id="screen" width="960" height="540" loading="lazy" src="media/panda.webp" alt="电视全屏播放小熊猫的画面"></div>

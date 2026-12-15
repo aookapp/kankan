@@ -77,3 +77,59 @@ test('both language guides keep the primary download on the website and match th
     assert.match(page, /请不要付款/);
     assert.match(page, /无需会员或激活码/);
 });
+
+function guideSession(userAgent, narrow) {
+    const elements = new Map(['tv-guide', 'mobile-guide', 'wechat', 'apple']
+        .map(name => [name, {hidden: true}]));
+    const options = ['tv-guide', 'mobile-guide'].map(id => ({
+        getAttribute: attr => attr === 'aria-controls' ? id : null,
+        setAttribute(key, value) { this[key] = value; },
+        addEventListener(key, handler) { this[key] = handler; }
+    }));
+    const tabs = {hidden: true, querySelectorAll: () => options};
+    const parent = {insertBefore(a,b) { assert.equal(a, elements.get('guide')); assert.equal(b, elements.get('features')); this.moved = true; }};
+    elements.set('features', {parentNode: parent});
+    elements.set('guide', {parentNode: parent});
+    const classes = new Set();
+    const document = {
+        getElementById: name => elements.get(name) || null,
+        documentElement: {classList: classes},
+        querySelector: selector => selector === '.switch' && tabs
+    };
+    const script = new Script(fs.readFileSync(path.join(docs, 'download', 'site.js'), 'utf8'));
+    script.runInNewContext({document, window: {matchMedia: () => ({matches: narrow})}, navigator: {userAgent}});
+    return {tabs, options, classes, elements, parent};
+}
+
+test('a phone gets an immediately accessible mobile guide even when there is no QR dialog', () => {
+    for (const [agent,narrow,phone] of [
+        ['Android 8.1.0 Mobile MicroMessenger',true,true],
+        ['Android 10 Mobile',false,true], ['iPhone',false,true],
+        ['Desktop',true,true], ['Desktop',false,false], ['Android TV Mobile',true,false]
+    ]) {
+        const {tabs, options, classes, elements, parent} = guideSession(agent, narrow);
+        assert.equal(!tabs.hidden, true);
+        assert.equal(!!parent.moved, phone);
+        assert.equal(classes.has('handheld'), phone);
+        assert.equal(!elements.get('mobile-guide').hidden, phone);
+        assert.equal(!elements.get('tv-guide').hidden, !phone);
+        assert.equal(!elements.get('wechat').hidden, agent.includes('MicroMessenger'));
+        assert.equal(!elements.get('apple').hidden, agent.includes('iPhone'));
+        for (const active of [0,1,0]) {
+            options[active].click();
+            assert.equal(options[active]['aria-pressed'], 'true');
+            assert.equal(options[1-active]['aria-pressed'], 'false');
+            assert.equal(elements.get('mobile-guide').hidden, active === 0);
+            assert.equal(elements.get('tv-guide').hidden, active !== 0);
+        }
+    }
+});
+
+test('mobile landing offers installation instructions and keeps the direct Android download', () => {
+    assert.match(page, /class="install" href="#guide"/);
+    assert.match(page, /id="apple" hidden/);
+    assert.match(page, /id="wechat" hidden/);
+    for (const section of ['guide','mobile-guide','tv-guide','features']) {
+        assert.equal(page.split('id="' + section + '"').length, 2);
+    }
+});

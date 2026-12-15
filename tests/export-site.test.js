@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {Script} = require('node:vm');
-const {exportSite, renderSite, releaseInfo, readRelease} = require('../scripts/export-site');
+const {exportSite, renderSite, releaseInfo, readRelease, runtimeLinks} = require('../scripts/export-site');
 
 const root = path.resolve(__dirname, '..');
 const home = fs.readFileSync(path.join(root, 'docs/index.html'), 'utf8');
@@ -74,8 +74,57 @@ function checkLinks(site, prefix) {
     assert.ok(main.includes('href="' + folder + 'SHA256SUMS.txt"'));
     assert.match(main, /通用版不内置频道/);
     assert.match(files.get('family/index.html'), /暂未开放下载/);
-    assert.match(files.get('download/site.js').toString(), /chooseGuide\(choices\[0\]\)/);
+    assert.match(files.get('download/site.js').toString(), /chooseGuide\(choices\[phone\s*\?\s*1\s*:\s*0\]\);/);
 }
+
+test('short cache versions are URL-only and cannot redirect the stylesheet or script', () => {
+    const html = '<link rel="stylesheet" href="download/site.css?v=211m1">\n' +
+        '<script defer src="download/site.js?v=211m1"></script>';
+    assert.equal(runtimeLinks(html, 'index.html', true), html);
+    assert.equal(runtimeLinks(html, 'index.html', false), html.replaceAll('?v=211m1', ''));
+    assert.throws(() => runtimeLinks('<link rel=stylesheet href="//other.invalid/test.css?v=211m1">', 'index.html', true));
+    assert.throws(() => runtimeLinks('<script src="https://other.invalid/site.js?v=211m1"></script>', 'index.html', false));
+    for (const prefix of ['https://other.invalid/', '//other.invalid/', '../../', '/', 'data:', 'file:///']) {
+        for (const attr of ['href', 'src']) {
+            const link = html.replace(attr + '="', attr + '="' + prefix);
+            assert.throws(() => runtimeLinks(link, 'index.html', true), /样式和脚本/);
+        }
+    }
+    for (const change of ['?v=', '?v=1&host=other.invalid', '?s=1', '?v=1#x', '?v=%2f', '?v=' + 'a'.repeat(25)]) {
+        assert.throws(() => runtimeLinks(html.replace('?v=211m1', change), 'index.html', false), /样式和脚本/);
+    }
+    for (const invalid of ['download/missing.css', 'download/site.js', 'assets/../download/site.css']) {
+        assert.throws(() => runtimeLinks(html.replace('download/site.css', invalid), 'index.html', true), /样式和脚本/);
+    }
+});
+
+test('public exports retain page-specific cache versions and file exports use local filenames', () => {
+    const variants = [
+        renderSite({}),
+        renderSite({'base-url':'https://example.org/folder/'}),
+        renderSite({'base-url':'https://example.org/', cloudflare:true}),
+        renderSite({'base-url':canonical, qr:path.join(root, 'docs/download/qr.png')})
+    ];
+    const all = ['index.html','family/index.html','family/practice/index.html','family/cards/index.html'];
+    for (const site of variants) {
+        const seen = new Set();
+        for (const name of all) {
+            const source = fs.readFileSync(path.join(root, 'docs', name), 'utf8');
+            const html = site.files.get(name);
+            const refs = [...source.matchAll(/\b(?:href|src)="([^"]+\.(?:css|js)\?v=[a-zA-Z0-9_-]{1,24})"/g)];
+            assert.equal(refs.length, 2);
+            for (const [, link] of refs) {
+                const file = link.split('?')[0];
+                const relative = path.posix.join(path.posix.dirname(name), file);
+                assert.ok(site.files.has(relative));
+                assert.ok(html.includes('="' + (site.base ? link : file) + '"'));
+                seen.add(relative);
+            }
+        }
+        assert.equal(seen.size, 8);
+        assert.ok([...site.files.keys()].every(file => !file.includes('?')));
+    }
+});
 
 test('portable pages support file URLs, moving the folder, and both launcher designs without a QR', () => {
     const site = renderSite({});
@@ -188,9 +237,13 @@ test('Cloudflare exports have explicit APK headers and a missing page instead of
     assert.ok(headers.includes('/' + page.folder + page.release.name + '\n'));
     assert.ok(headers.includes('Content-Disposition: attachment; filename="' + page.release.name + '"'));
     assert.match(headers, /Content-Type: application\/vnd\.android\.package-archive/);
-    for (const pathname of ['/', '/family/', '/family/cards/', '/family/practice/']) {
+    const runtime = [...page.files.keys()].filter(name => /\.(?:css|js)$/.test(name));
+    assert.equal(runtime.length, 8);
+    for (const pathname of ['/', '/family/', '/family/cards/', '/family/practice/', ...runtime.map(name => '/' + name)]) {
         assert.ok(headers.includes('\n' + pathname + '\n  Cache-Control: public, max-age=0, must-revalidate, no-transform'));
     }
+    assert.ok(!headers.includes('?v='));
+    assert.match(headers, /Cache-Control: public, max-age=31536000, immutable, no-transform/);
     assert.match(page.files.get('404.html'), /href="\/"/);
     assert.throws(() => renderSite({cloudflare:true}), /根目录/);
     assert.throws(() => renderSite({cloudflare:true, 'base-url':'https://example.org/prefix/'}), /根目录/);

@@ -28,6 +28,22 @@ const assets = [
     ...['wink', 'sun', 'retro', 'night', 'mint'].flatMap(icon =>
         ['tv-', 'banner-family-', 'banner-community-'].map(prefix => 'family/media/' + prefix + icon + '.png'))
 ];
+const runtimeFiles = assets.filter(name => /\.(?:css|js)$/.test(name));
+
+// A cache version belongs to the public URL only. Never use a URL (or its
+// query string) as a filesystem path, or accept a different script host.
+function runtimeLinks(html, page, hosted) {
+    return html.replace(/<(script|link)\b[^>]*>/gi, (tag, kind) => {
+        const script = kind.toLowerCase() === 'script';
+        if (!script && !/\srel\s*=\s*(?:"[^"]*\bstylesheet\b[^"]*"|'[^']*\bstylesheet\b[^']*'|stylesheet\b)/i.test(tag)) return tag;
+        const ref = tag.match(script ? /\ssrc\s*=\s*(["'])(.*?)\1/i : /\shref\s*=\s*(["'])(.*?)\1/i);
+        const match = ref && /^([a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(css|js))(?:\?v=[a-zA-Z0-9_-]{1,24})?$/.exec(ref[2]);
+        requireValid(match && match[2] === (script ? 'js' : 'css') &&
+            runtimeFiles.includes(path.posix.join(path.posix.dirname(page), match[1])),
+            '样式和脚本只能使用本站清单内的文件及可选的短版本号');
+        return hosted ? tag : tag.replace(ref[2], match[1]);
+    });
+}
 
 function requireValid(condition, message) {
     if (!condition) throw new Error(message);
@@ -180,8 +196,8 @@ function addCloudflareFiles(files, folder, release, base) {
         '/*',
         '  Referrer-Policy: no-referrer',
         '  X-Content-Type-Options: nosniff',
-        // Preserve the published HTML on hosts with automatic content rewriting.
-        ...pages.flatMap(name => ['/' + name.replace(/index\.html$/, ''),
+        // Revalidate HTML, CSS and JS together. Header rules match paths without the version query.
+        ...[...pages, ...runtimeFiles].flatMap(name => ['/' + name.replace(/index\.html$/, ''),
             '  Cache-Control: public, max-age=0, must-revalidate, no-transform']),
         '/404.html',
         '  Cache-Control: public, max-age=0, no-transform',
@@ -224,6 +240,7 @@ function renderSite(options) {
             data = data.toString('utf8');
             if (file === pages[0]) data = downloadPage(data, release, folder, base, options.qr);
             if (file.endsWith('.html')) {
+                data = runtimeLinks(data, file, Boolean(base));
                 data = metadata(data, canonical, base).replaceAll('href="' + project + '"', 'href="' + sourceLink + '"');
                 for (const [, url] of data.matchAll(/\b(?:src|href|srcset|content)="(https?:\/\/[^"]+)"/g)) {
                     requireValid(url === sourceLink || (base && url.startsWith(base)), '仅允许本站资源和通用版源码链接');
@@ -296,4 +313,4 @@ if (require.main === module) {
     }
 }
 
-module.exports = {exportSite, renderSite, releaseInfo, readRelease};
+module.exports = {exportSite, renderSite, releaseInfo, readRelease, runtimeLinks};
