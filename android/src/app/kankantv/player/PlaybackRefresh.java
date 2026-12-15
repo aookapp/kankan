@@ -31,6 +31,21 @@ final class PlaybackRefresh {
         Channel latest=original.number>0 ? StationNumbers.find(visible,original.number) : find(visible,original.id);
         return latest!=null && (latest.matchesId(original.id)||original.matchesId(latest.id)) ? latest : null;
     }
+    static boolean sameStream(Catalog.Entry left,Catalog.Entry right){
+        return left!=null && right!=null && left.id.equals(right.id) && left.url.equals(right.url)
+            && left.name.equals(right.name) && left.group.equals(right.group);
+    }
+    private static Channel continuingStream(List<Channel> rows,Catalog.Entry playing){
+        // Two catalogues may intentionally have different station identities
+        // but share a stream. Reuse only that live session, never its preferences.
+        Channel found=null;
+        for(Channel row:rows)for(Catalog.Entry candidate:row.sources){
+            if(!sameStream(playing,candidate))continue;
+            if(found!=null && found!=row)return null;
+            found=row;
+        }
+        return found;
+    }
     static int source(Channel ch,String id){
         if(ch!=null)for(int i=0;i<ch.sources.size();i++)if(ch.sources.get(i).id.equals(id))return i;
         return -1;
@@ -84,8 +99,12 @@ final class PlaybackRefresh {
         a.quiet.stop();
         Channel current=a.channel;
         Channel match=current==null?null:find(fresh,current.id);
-        int line=current==null||a.line>=current.sources.size()?-1:
-            source(match,current.sources.get(a.line).id);
+        Catalog.Entry active=current==null||a.line<0||a.line>=current.sources.size()?null:current.sources.get(a.line);
+        if(match==null && manual && !networkChanged && active!=null && a.session!=null &&
+                a.rendering && !a.paused && !a.buffering && !a.failed && !a.waiting){
+            match=continuingStream(fresh,active);
+        }
+        int line=active==null?-1:source(match,active.id);
         if(networkChanged||manual){
             if(a.pairing!=null&&a.pairing.isOpen())a.pairing.close();
             a.clearNumber();

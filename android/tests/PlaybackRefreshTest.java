@@ -66,6 +66,32 @@ public class PlaybackRefreshTest {
         Regional.invalidate();
     }
 
+    @Test public void changingProfilesKeepsOnlyAnExactlyMatchingLiveStream() throws Exception {
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();
+            ChannelGuide.Channel old=a.channel;
+            LiveSession session=a.session;
+            ChannelGuide.toggleFavorite(a,old);
+            assertEquals("A",old.name);
+            Lists.saveExtra(a,list("CAB",1));
+            a.applySelection();
+            assertNotEquals(old.id,a.channel.id);
+            assertEquals("A",a.channel.name);
+            assertFalse(ChannelGuide.favorite(a,a.channel));
+            assertSame(session,a.session);
+            assertEquals(1,a.plays.size());
+            assertTrue(PlaybackRefresh.sameStream(old.sources.get(0),a.channel.sources.get(a.line)));
+            Lists.save(a,"cn",list("ABC",2),false);
+            Node.prefs(a).edit().putString("profile","cn").commit();
+            a.applySelection();
+            assertNotSame(session,a.session);
+            assertEquals(2,a.plays.size());
+            assertTrue(a.plays.get(1).endsWith("/A2.m3u8"));
+            assertTrue(ChannelGuide.favorite(a,a.channel));
+            assertFalse(PlaybackRefresh.sameStream(old.sources.get(0),a.channel.sources.get(a.line)));
+        }
+    }
+
     @Test public void consentPrecedesPlaybackAndBasicModeDoesNotRunIpOrTesting() {
         Node.prefs(app).edit().remove(Terms.REVIEW).putString("profile","all").commit();
         try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){

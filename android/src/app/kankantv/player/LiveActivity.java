@@ -489,7 +489,8 @@ public class LiveActivity extends Activity {
     }
     private boolean matchesPlayingSource(String station,Catalog.Entry source){
         Catalog.Entry current=currentSource();
-        return current!=null && channel.matchesId(station) && source.id.equals(current.id);
+        return current!=null && source.id.equals(current.id)
+                && (channel.matchesId(station) || PlaybackRefresh.sameStream(source,current));
     }
     private boolean fallbackDisplay(String station,Catalog.Entry source,String reason,boolean recovering){
         if(!player.usingTexture() || !matchesPlayingSource(station,source)
