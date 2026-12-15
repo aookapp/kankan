@@ -37,11 +37,11 @@ final class Regional {
     }
     private static final class Proof {
         final Network network;
-        final String key;
+        final Area area;
         final long at=SystemClock.elapsedRealtime();
-        Proof(Network network,Area area){this.network=network;this.key=area.key();}
+        Proof(Network network,Area area){this.network=network;this.area=area;}
     }
-    private static volatile Proof proof;
+    private static volatile Proof proof, lastConfirmed;
     private Regional(){}
 
     private static final Object DIRECTORY = new Object();
@@ -98,13 +98,31 @@ final class Regional {
     static boolean active(Context c, Network network){
         if(!auto(c))return true;
         Proof current=proof;
-        return network!=null&&current!=null&&network.equals(current.network)&&current.key.equals(area(c).key());
+        return network!=null&&current!=null&&network.equals(current.network)&&current.area.key().equals(area(c).key());
     }
     static boolean needsLookup(Context c, Network n){
         Proof current=proof;
         return auto(c)&&(!active(c,n)||current==null||SystemClock.elapsedRealtime()-current.at>6*3600000L);
     }
-    static void invalidate(){proof=null;Broadband.forget();NearbyQuality.forget();}
+    static void invalidate(){proof=lastConfirmed=null;Broadband.forget();NearbyQuality.forget();}
+
+    // Manual choices are never evidence. A switch back can reuse a recent
+    // confirmed answer only on the same live link, without renewing its age.
+    static synchronized boolean enableAuto(Context c,Network n){
+        if(!Terms.online(c)||Node.busy)return false;
+        Proof last=lastConfirmed;
+        if(last!=null && n!=null && n.equals(Node.wifi(c)) && n.equals(last.network) &&
+                SystemClock.elapsedRealtime()-last.at<5*60000L){
+            if(!select(c,last.area,true,n,true))return false;
+            proof=lastConfirmed=last;
+            return true;
+        }
+        invalidate();
+        Node.prefs(c).edit().putBoolean(AUTO,true).putString("profile","all")
+            .putBoolean("located",false).putString("region","00").putString("carrier","unknown")
+            .remove("last.http").remove("ended.http").remove(ReportSync.TIME).remove(ReportSync.STATUS).apply();
+        return true;
+    }
     static boolean accepts(Context c,Network n,String id){
         if(n==null||!n.equals(Node.wifi(c))||!AppConfig.directory(c)||id==null||!active(c,n))return false;
         String profile=Node.profile(c);
@@ -126,7 +144,8 @@ final class Regional {
         if(changed || (resetProfile&&!"all".equals(oldProfile)))
             edit.remove("last.http").remove("ended.http").remove(ReportSync.TIME).remove(ReportSync.STATUS);
         if(changed)NearbyQuality.forget();
-        proof=automatic?new Proof(n,selected):null;
+        proof=automatic && selected.known() && !"unknown".equals(selected.carrier)?new Proof(n,selected):null;
+        if(automatic)lastConfirmed=proof;
         edit.apply();
         return true;
     }

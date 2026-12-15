@@ -32,9 +32,9 @@ internal fun RegionPanel(session: PanelSession, route: Route, revision: Int) {
     @Composable
     fun entry(label: String, glyph: Int, note: String = "", next: Boolean = false,
               checked: Boolean? = null, selected: Boolean = false, first: Boolean = false,
-              disabled: Boolean = false, action: () -> Unit) {
+              action: () -> Unit) {
         PanelRow(label, glyph, subtitle = note, chevron = next, checked = checked,
-            active = selected, disabled = disabled,
+            active = selected,
             autoFocus = session.tv && active && entering.value && (if (focus.isEmpty()) first else label == focus),
             onFocus = { entering.value = false; route.focus = label }) {
             if (session.current === route) {
@@ -46,26 +46,40 @@ internal fun RegionPanel(session: PanelSession, route: Route, revision: Int) {
 
     when (route.page) {
         Page.REGION -> Column(Modifier.fillMaxWidth().panelScroll(route.scroll)) {
-            val loading = a.areaLoading
             val online = AppConfig.service(a).isNotEmpty()
-            if (online) entry("自动识别", R.drawable.ic_antenna, checked = automatic,
-                first = !loading, disabled = loading) {
-                if (!Terms.online(a)) {session.close(); Terms.show(a)}
-                else if (automatic) a.chooseArea(region, carrier)
+            // A background playlist refresh must never lock out a new region choice.
+            if (online) entry("自动识别", R.drawable.ic_antenna, checked = automatic, first = true) {
+                if (!Terms.online(a)) { session.close(); Terms.show(a) }
+                else if (Regional.auto(a)) a.chooseArea(Node.region(a), Node.carrier(a))
                 else a.detectArea()
             }
             if (online) DividerLine()
-            val pending = automatic && !Regional.active(a, Node.wifi(a))
-            val unresolved=if (loading) "识别中" else if (automatic) "待识别" else "未选择"
-            entry("省份", R.drawable.ic_antenna, if(pending || region=="00") unresolved else provinceName(region),
-                next = true, first = !online || loading) { session.push(Page.PROVINCE) }
-            entry("运营商", R.drawable.ic_signal, if(pending || carrier=="unknown") unresolved else carrierName(carrier),
+            val link = if (automatic) Node.wifi(a) else null
+            val pending = automatic && !Regional.active(a, link)
+            val resolving = automatic && a.areaResolving
+            val unknown = when {
+                !automatic -> "未选择"
+                resolving -> "识别中"
+                link == null -> "待识别"
+                else -> "未识别"
+            }
+            entry("省份", R.drawable.ic_antenna, if (pending || region == "00") unknown else provinceName(region),
+                next = true, first = !online) { session.push(Page.PROVINCE) }
+            entry("运营商", R.drawable.ic_signal, if (pending || carrier == "unknown") unknown else carrierName(carrier),
                 next = true) {
                 if (region == "00" || pending) session.push(Page.PROVINCE) else session.push(Page.CARRIER, region)
             }
-            if (loading) Detail("正在匹配…")
-            else if (pending || !Regional.supported(region,carrier)) {
-                Detail(if (pending) "暂用全国频道" else "可收看全国频道")
+            when {
+                resolving -> Detail(if (pending) "正在识别地区…" else "正在核对地区…")
+                automatic && link == null -> Detail(when {
+                    Node.vpn(a) -> "已连接 VPN，暂停自动识别"
+                    session.tv -> "连接 Wi-Fi 或网线后自动识别"
+                    else -> "连接 Wi-Fi 后自动识别"
+                })
+                automatic && (pending || region == "00" || carrier == "unknown") ->
+                    Detail("未能识别，可手动选择省份和运营商")
+                !Regional.supported(region, carrier) -> Detail("可收看全国频道")
+                else -> Unit
             }
         }
 

@@ -4,6 +4,8 @@ import android.content.Context;
 import android.net.*;
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.View;
+import java.util.concurrent.TimeUnit;
 import java.io.*;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
@@ -263,6 +265,7 @@ public class RegionalTest {
         int lookups, directories, builtinUpdates;
         @Override boolean autoOpen(){return true;}
         @Override void regionTask(Runnable task){tasks.add(task);}
+        @Override void regionLookupTask(Runnable task){tasks.add(task);}
         @Override void fetchDirectory(Network n,boolean force){if(force)directories++;}
         @Override void fetchBuiltins(Network n,Regional.Current current){if(current.valid())builtinUpdates++;}
         @Override Regional.Area readArea(Network n){lookups++;return detected;}
@@ -289,88 +292,76 @@ public class RegionalTest {
             };
         }
     }
-    @Test public void aTransientMissRetriesOnceAndRestoresTheLocalStationWithoutReopening()throws Exception{
+    private void advance(long ms){shadowOf(Looper.getMainLooper()).idleFor(ms,TimeUnit.MILLISECONDS);}
+
+    @Test public void aTransientMissRetriesOnceAndStartsOnlyTheRememberedStation()throws Exception{
         String id=rememberRegionalStation();
-        try(ActivityController<OpeningPlayer> c=Robolectric.buildActivity(OpeningPlayer.class).setup()){
-            OpeningPlayer a=c.get();
-            a.detected=null;
-            a.next();
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();
+            assertTrue(a.openingCatalog);
+            assertFalse(a.firstCatalogSync);
+            a.detected=null;a.next();
             assertEquals(1,a.lookups);
-            assertEquals(id,a.deferredStation);
+            assertTrue(a.plays.isEmpty());
             a.detected=new Regional.Area("41","mobile");
-            shadowOf(Looper.getMainLooper()).idleFor(1600,java.util.concurrent.TimeUnit.MILLISECONDS);
-            a.next();
+            advance(400);a.next();
             assertEquals(2,a.lookups);
             assertEquals(id,a.channel.id);
             a.next();
             assertTrue(a.rendering);
-            assertEquals(2,a.plays.size());
+            assertEquals(1,a.plays.size());
             assertTrue(a.tasks.isEmpty());
         }
     }
 
     @Test public void failedRegionalStartupNeverAssumesTheOldNetworkOrLoops()throws Exception{
-        rememberRegionalStation();
-        try(ActivityController<OpeningPlayer> c=Robolectric.buildActivity(OpeningPlayer.class).setup()){
-            OpeningPlayer a=c.get();
+        String id=rememberRegionalStation();
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();
             a.detected=null;a.next();
-            shadowOf(Looper.getMainLooper()).idleFor(1600,java.util.concurrent.TimeUnit.MILLISECONDS);
-            a.next();
+            advance(400);a.next();
             assertEquals(2,a.lookups);
             a.next();
             assertTrue(a.requests.isEmpty());
             assertFalse(Regional.active(app,wifi));
             assertEquals("CCTV1",a.channel.name);
-            shadowOf(Looper.getMainLooper()).idleFor(5000,java.util.concurrent.TimeUnit.MILLISECONDS);
-            assertTrue(a.tasks.isEmpty());
+            assertEquals(id,a.prefs().getString("lastStation",""));
+            advance(5000);
+            assertTrue(a.tasks.isEmpty());assertEquals(1,a.plays.size());
         }
     }
 
-    @Test public void failedNationalFallbackCanYieldToTheResolvedLocalStation()throws Exception{
-        String id=rememberRegionalStation();
-        try(ActivityController<OpeningPlayer> c=Robolectric.buildActivity(OpeningPlayer.class).setup()){
-            OpeningPlayer a=c.get();
-            a.detected=null;a.next();
-            a.fail("开播超时");
-            a.detected=new Regional.Area("41","mobile");
-            shadowOf(Looper.getMainLooper()).idleFor(1600,java.util.concurrent.TimeUnit.MILLISECONDS);
-            a.next();a.next();
-            assertEquals(id,a.channel.id);
-            assertTrue(a.rendering);
-            assertFalse(a.failed);
-            assertEquals(2,a.plays.size());
-        }
-    }
-
-    @Test public void leavingTheForegroundCancelsTheSecondLookup()throws Exception{
+    @Test public void leavingTheForegroundCancelsTheSecondLookupAndOpeningDeadline()throws Exception{
         rememberRegionalStation();
-        try(ActivityController<OpeningPlayer> c=Robolectric.buildActivity(OpeningPlayer.class).setup()){
-            OpeningPlayer a=c.get();
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();
             a.detected=null;a.next();c.pause().stop();
-            shadowOf(Looper.getMainLooper()).idleFor(2000,java.util.concurrent.TimeUnit.MILLISECONDS);
+            advance(5000);
             assertTrue(a.tasks.isEmpty());assertEquals(1,a.lookups);
+            assertTrue(a.plays.isEmpty());assertFalse(a.openingCatalog);
         }
     }
 
-    @Test public void previousLocalStationCanReturnBeforeFirstFrame() throws Exception {
+    @Test public void aLocalStationIsRestoredWithoutAnyNationalLineAttempts() throws Exception {
         String id=rememberRegionalStation();
         try(ActivityController<OpeningPlayer> c=Robolectric.buildActivity(OpeningPlayer.class).setup()){
             OpeningPlayer a=c.get();
-            assertFalse(a.rendering);
-            LiveEngine.Listener retired=a.events;
+            advance(500);
+            assertTrue(a.plays.isEmpty());assertNull(a.events);
             a.next();a.next();
             assertEquals(id,a.channel.id);
+            assertEquals(1,a.plays.size());
+            a.events.onPlaying();
             assertTrue(a.rendering);
-            assertEquals(2,a.plays.size());
-            retired.onFailure("late");
-            shadowOf(Looper.getMainLooper()).idle();
-            assertEquals(2,a.plays.size());
+            advance(5000);
+            assertEquals(1,a.plays.size());
         }
     }
     @Test public void lateLocalMatchDoesNotInterruptOutputAndRestoresOnNextOpen() throws Exception {
         String id=rememberRegionalStation();
         try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
             Player a=c.get();
+            advance(LiveActivity.RESTORE_SYNC_MS+30);
             assertEquals("CCTV1",a.channel.name);
             assertEquals(id,a.prefs().getString("lastStation",""));
             a.next();a.next();
@@ -389,14 +380,110 @@ public class RegionalTest {
             assertEquals(2,a.plays.size());
         }
     }
+    @Test public void timeoutDoesNotRetuneWhileTheFirstFrameIsStillPending() throws Exception {
+        String id=rememberRegionalStation();
+        try(ActivityController<OpeningPlayer> c=Robolectric.buildActivity(OpeningPlayer.class).setup()){
+            OpeningPlayer a=c.get();
+            advance(LiveActivity.RESTORE_SYNC_MS+30);
+            LiveSession original=a.session;
+            assertNotNull(original);
+            a.next();a.next();
+            assertSame(original,a.session);
+            assertFalse(a.rendering);
+            a.events.onPlaying();
+            assertEquals("CCTV1",a.channel.name);assertEquals(1,a.plays.size());
+            assertEquals(id,a.prefs().getString("lastStation",""));
+        }
+    }
+
     @Test public void manualTuneBeatsLateLastStationRestore() throws Exception {
         rememberRegionalStation();
         try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
             Player a=c.get();
             a.choose(a.shown.get(0));
-            a.next();a.next();
+            a.next();a.next();advance(5000);
             assertEquals("CCTV1",a.channel.name);
-            assertEquals(2,a.plays.size());
+            assertEquals(1,a.plays.size());
+            assertEquals(a.channel.id,a.prefs().getString("lastStation",""));
+            assertFalse(a.openingCatalog);
+        }
+    }
+
+    @Test public void firstInstallIndicatorsShowRealPhasesWhileWaitingForFirstLocalList(){
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();
+            assertTrue(a.firstCatalogSync);assertTrue(a.areaResolving);
+            assertTrue(a.player.syncBar.isIndeterminate());
+            assertEquals(View.VISIBLE,a.player.syncBar.getVisibility());
+            assertEquals("首次安装，正在同步频道",a.player.statusChannel.getText().toString());
+            assertEquals("正在识别地区",a.player.status.getText().toString());
+            a.detected=new Regional.Area("32","mobile");a.next();
+            assertFalse(a.areaResolving);assertTrue(a.openingCatalog);
+            assertEquals("正在加载本地频道",a.player.status.getText().toString());
+            assertTrue(a.plays.isEmpty());
+            a.next();
+            assertEquals("jsyd",a.channel.name);assertEquals(1,a.plays.size());
+            assertFalse(a.openingCatalog);assertEquals(View.GONE,a.player.syncBar.getVisibility());
+            advance(5000);assertEquals(1,a.plays.size());
+        }
+    }
+    @Test public void delayedInitialMatchKeepsOneFallbackAndManualSwitchUsesNewChannels()throws Exception{
+        Lists.save(app,"cn",PlaybackRefreshTest.list("ABC",1),false);
+        try(ActivityController<OpeningPlayer> c=Robolectric.buildActivity(OpeningPlayer.class).setup()){
+            OpeningPlayer a=c.get();
+            assertNull(a.channel);
+            a.acceptCatalog(ChannelGuide.load(a));
+            assertFalse(a.rendering);assertTrue(a.plays.isEmpty());
+            advance(LiveActivity.FIRST_SYNC_MS+20);
+            assertEquals("A",a.channel.name);
+            a.events.onFailure("连接超时");advance(5);
+            assertEquals(1,a.plays.size());
+            a.next();a.next();
+            assertEquals(1,a.plays.size());
+            a.step(-1);assertEquals(2,a.plays.size());
+            assertNotEquals("A",a.channel.name);
+        }
+    }
+    @Test public void switchingBackToAutomaticKeepsPlaybackAndUsesConfirmedNetworkWithoutRestart()throws Exception{
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();a.next();a.next();
+            assertTrue(Regional.active(a,wifi));
+            assertTrue(a.chooseArea("41","telecom"));
+            assertFalse(Regional.auto(a));assertTrue(a.areaLoading);
+            LiveSession initial=a.session;
+            a.detectArea();
+            assertTrue(Regional.auto(a));assertTrue(Regional.active(a,wifi));
+            assertEquals("mobile",Node.carrier(a));assertTrue(a.areaResolving);
+            a.next();assertTrue(a.areaResolving);
+            a.next();assertFalse(a.areaResolving);a.next();
+            assertEquals(2,a.lookups);assertSame(initial,a.session);assertEquals(1,a.plays.size());
+        }
+    }
+    @Test public void oldManualChoiceIsNotNetworkProofAndLateWorkCannotReplaceTheNewChoice()throws Exception{
+        manual("41","telecom");
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();
+            LiveSession active=a.session;
+            a.detectArea();assertFalse(Regional.active(a,wifi));
+            assertTrue(a.chooseArea("33","unicom"));
+            a.detectArea();
+            assertFalse(Regional.active(a,wifi));
+            a.next();a.next();a.next();a.next();a.next();
+            assertEquals(1,a.lookups);
+            assertEquals("41",Node.region(a));assertEquals("mobile",Node.carrier(a));
+            assertSame(active,a.session);
+            assertEquals(Collections.singletonList("hnyd"),a.requests);
+        }
+    }
+    @Test public void availableLastNationalStationStartsStraightAway()throws Exception{
+        String id=ChannelGuide.load(app).get(0).id;
+        Node.prefs(app).edit().putString("lastStation",id).commit();
+        try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
+            Player a=c.get();
+            assertFalse(a.openingCatalog);assertTrue(a.rendering);
+            assertEquals(id,a.channel.id);
+            a.next();a.next();
+            assertEquals(1,a.plays.size());assertEquals(id,a.channel.id);
         }
     }
     @Test public void truncatedCatalogueDoesNotReplaceFullIndex()throws Exception{
@@ -410,7 +497,7 @@ public class RegionalTest {
         assertTrue(Regional.auto(app));assertFalse(Node.prefs(app).contains("home"));
         try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
             Player a=c.get();
-            assertEquals(1,a.plays.size());assertEquals("CCTV1",a.channel.name);
+            assertTrue(a.plays.isEmpty());assertTrue(a.openingCatalog);
             assertTrue(a.areaLoading);a.next();a.next();
             assertFalse(a.areaLoading);assertEquals(1,a.plays.size());
             assertEquals(Collections.singletonList("hnyd"),a.requests);
@@ -440,9 +527,9 @@ public class RegionalTest {
     @Test public void failedOrUnknownLookupKeepsNationalAndDoesNotGuessProvider() throws Exception {
         try(ActivityController<Player> c=Robolectric.buildActivity(Player.class).setup()){
             Player a=c.get();
-            a.detected=new Regional.Area("41","unknown");a.next();a.next();
+            a.detected=new Regional.Area("41","unknown");a.next();advance(400);a.next();a.next();
             assertTrue(a.requests.isEmpty());assertEquals(1,a.all.size());
-            a.detectArea();a.detected=null;a.next();a.next();
+            a.detectArea();a.detected=null;a.next();advance(400);a.next();a.next();
             assertEquals(1,a.all.size());assertEquals(1,a.plays.size());
             assertFalse(a.areaLoading);
         }

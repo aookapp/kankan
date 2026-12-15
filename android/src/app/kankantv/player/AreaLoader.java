@@ -21,6 +21,7 @@ final class AreaLoader {
     private boolean retryForce, retryLookup;
     private final Runnable retry=()->refresh(retryForce,retryLookup);
     private Runnable secondLookup;
+    private java.util.concurrent.FutureTask<Void> prefetch;
     AreaLoader(LiveActivity owner){a=owner;}
 
     void start(){
@@ -53,7 +54,9 @@ final class AreaLoader {
     void reopen(){refresh(true,false);}
     void cancel(){
         epoch++;
-        a.areaLoading=false;
+        a.cancelRegionLookup();
+        if(prefetch!=null){prefetch.cancel(true);prefetch=null;}
+        a.areaLoading=a.areaResolving=false;
         a.main.removeCallbacks(retry);
         if(secondLookup!=null){a.main.removeCallbacks(secondLookup);secondLookup=null;}
     }
@@ -92,20 +95,14 @@ final class AreaLoader {
         if(automatic&&!Terms.online(a)){a.toast("请先允许按网络识别地区，或手动选择");return false;}
         if(Node.busy){a.toast("请先结束正在进行的检测");return false;}
         cancel();
-        Regional.Area area=new Regional.Area(code,carrier);
         Network n=Node.wifi(a);
-        if(automatic&&Regional.auto(a)&&"all".equals(Node.profile(a))){
-            refresh(true);return true;
-        }
         if(automatic){
-            // Enable IP selection even offline. The next supported link retries it.
-            Regional.invalidate();
-            Node.prefs(a).edit().putBoolean(Regional.AUTO,true).putString("profile","all")
-                .putBoolean("located",false).putString("region","00").putString("carrier","unknown")
-                .remove("last.http").remove("ended.http").remove(ReportSync.TIME).apply();
-        }else if(!Regional.select(a,area,false,n,true))return false;
-        a.applySelection();
+            if(!Regional.auto(a)||!"all".equals(Node.profile(a))){
+                if(!Regional.enableAuto(a,n))return false;
+            }
+        }else if(!Regional.select(a,new Regional.Area(code,carrier),false,n,true))return false;
         refresh(true,automatic);
+        a.areaSelectionChanged();
         return true;
     }
     void refresh(boolean force){refresh(force,force);}
@@ -134,43 +131,57 @@ final class AreaLoader {
             load(ticket,n,force,false);return;
         }
         if(Regional.auto(a)&&(lookup||Regional.needsLookup(a,n))){
-            status(true,"正在按出口 IP 识别省份和运营商…");
+            a.areaResolving=true;
+            status(true,"正在识别地区…");
             resolve(ticket,n,force,lookup,true);
+            if(!CarrierDirectory.ready()){
+                prefetch=new java.util.concurrent.FutureTask<>(()->{
+                    if(current(ticket,n)&&n.equals(Node.wifi(a)))a.fetchDirectory(n,force);
+                },null);
+                a.regionTask(prefetch);
+            }
         }else load(ticket,n,force,true);
     }
 
     private void resolve(int ticket,Network n,boolean force,boolean lookup,boolean first){
-        a.regionTask(()->{
+        a.regionLookupTask(()->{
             if(!current(ticket,n)||!n.equals(Node.wifi(a))||!Terms.online(a))return;
             Regional.Area result=null;
-            try{result=a.readArea(n);}catch(Exception ignored){}
+            try{result=a.readArea(n);}catch(InterruptedException cancelled){Thread.currentThread().interrupt();}
+            catch(Exception ignored){}
             Regional.Area value=result;
             a.main.post(()->{
                 if(!current(ticket,n)||!n.equals(Node.wifi(a))||!a.canView()||!Regional.auto(a)||!Terms.online(a))return;
-                // The last local station is waiting for this network to be confirmed.
-                // Retry once without stalling the national fallback or guessing a carrier.
-                if(first && a.deferredStation!=null && !Regional.active(a,n) &&
-                        (value==null || !value.known() || "unknown".equals(value.carrier))){
+                boolean known=value!=null&&value.known()&&!"unknown".equals(value.carrier);
+                boolean confirmed=Regional.active(a,n);
+                if(!known&&first&&!confirmed){
                     secondLookup=()->{
                         secondLookup=null;
                         if(current(ticket,n)&&a.canView()&&Regional.auto(a)&&Terms.online(a))
                             resolve(ticket,n,force,lookup,false);
                     };
-                    a.main.postDelayed(secondLookup,1200);
+                    a.main.postDelayed(secondLookup,350);
                     return;
                 }
-                if(value==null||!value.known()){
-                    if(value!=null || !Regional.active(a,n)){
-                        Regional.select(a,new Regional.Area("00","unknown"),true,n,false);
+                if(!known){
+                    if(!confirmed || value!=null){
+                        if(!Regional.select(a,new Regional.Area("00","unknown"),true,n,false)){
+                            status(false,"正在检测，稍后重试。");retry(force,lookup);return;
+                        }
                         Regional.invalidate();
                     }
-                    nextReview=SystemClock.elapsedRealtime()+900000L;
+                    a.areaResolving=false;
+                    nextReview=SystemClock.elapsedRealtime()+60000L;
+                    a.switchCatalog(false);
+                    a.finishOpening(true);
                     load(ticket,n,force,Regional.active(a,n));
                     return;
                 }
                 if(!Regional.select(a,value,true,n,false)){
                     status(false,"正在检测，稍后重试。");retry(force,lookup);return;
                 }
+                a.areaResolving=false;
+                // Use a confirmed cache immediately. A fresh list can arrive independently.
                 a.switchCatalog(false);
                 load(ticket,n,force,true);
             });
@@ -180,18 +191,38 @@ final class AreaLoader {
     private boolean current(int ticket,Network network){
         return ticket==epoch&&Terms.ready(a)&&AppConfig.subscriptions(a)&&network.equals(Node.viewNetwork(a));
     }
+
     private void load(int ticket,Network n,boolean force,boolean local){
         String scope=Regional.area(a).key();
         String profile=Node.profile(a);
         boolean vpn=Node.vpn(a);
         Regional.Current valid=()->current(ticket,n)&&vpn==Node.vpn(a)&&profile.equals(Node.profile(a))&&Regional.area(a).key().equals(scope);
+        boolean awaiting=a.openingCatalog;
+        java.util.concurrent.FutureTask<Void> directory=prefetch;
         status(true,"正在更新频道…");
         a.regionTask(()->{
             if(!valid.valid())return;
-            if(!vpn&&AppConfig.directory(a)&&(local||"all".equals(profile)))a.fetchDirectory(n,force);
+            if(!vpn&&AppConfig.directory(a)&&(local||"all".equals(profile))){
+                if(directory==null)a.fetchDirectory(n,force);
+                else {
+                    // The first install started the independent directory request alongside IP lookup.
+                    try{directory.get();}
+                    catch(InterruptedException stopped){Thread.currentThread().interrupt();return;}
+                    catch(java.util.concurrent.CancellationException stopped){return;}
+                    catch(java.util.concurrent.ExecutionException unavailable){/* Keep the last good directory. */}
+                }
+            }
             if(!valid.valid())return;
             String result=vpn?"VPN 已连接，使用全国频道。":local?Regional.refresh(a,n,force,id->a.readRegionalList(n,id),valid):
                 (AppConfig.directory(a)&&"all".equals(profile)?"未能确定地区，请手动选择省份与运营商。":"");
+            // Do not hold the first tune behind national lists, guide data or quality scores.
+            if(awaiting && local && valid.valid()){
+                a.main.post(()->{
+                    if(!a.openingCatalog||!valid.valid()||!a.canView())return;
+                    a.switchCatalog(false);
+                    a.finishOpening(true);
+                });
+            }
             if(force&&valid.valid())a.fetchBuiltins(n,valid);
             if((!force||"custom".equals(profile))&&valid.valid())OfficialBlocklist.refresh(a,n,valid);
             if(!valid.valid())return;
@@ -208,12 +239,15 @@ final class AreaLoader {
                     nextReview=SystemClock.elapsedRealtime()+900000L;
                 status(false,result);
             });
-            // Only a later tune consumes a new regional hint. Never delay the visible list.
             if(!vpn&&valid.valid())NearbyQuality.refresh(a,n,valid);
         });
     }
     private void status(boolean loading,String text){
-        if(!loading)a.deferredStation=null;
-        a.areaLoading=loading;a.areaStatus=text;a.render();
+        a.areaLoading=loading;a.areaStatus=text;
+        if(!loading){
+            a.areaResolving=false;
+            a.finishOpening(true);
+        }
+        a.render();
     }
 }

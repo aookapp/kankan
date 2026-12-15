@@ -41,7 +41,7 @@ final class PlayerStage extends FrameLayout {
     private boolean gestureConsumed;
     final WaitingIndicator spinner;
     final AmbientBackdrop backdrop;
-    final ProgressBar played;
+    final ProgressBar played, syncBar;
     final LinearLayout timeline, guideButton;
     final TextView starts, ends, schedule, next;
     private final SimpleDateFormat clock=new SimpleDateFormat("HH:mm",Locale.CHINA);
@@ -84,7 +84,19 @@ final class PlayerStage extends FrameLayout {
         statusIcon=new ImageView(a);statusIcon.setColorFilter(MUTED);
         state.addView(statusIcon,dp(30),dp(30));
         statusChannel=label("",a.tv?27:21,WHITE,true);statusChannel.setPadding(0,dp(9),0,0);
+        statusChannel.setGravity(Gravity.CENTER);
+        statusChannel.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
         state.addView(statusChannel,WRAP,WRAP);
+        // The network may answer immediately or time out. Only its phase is known.
+        syncBar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
+        syncBar.setIndeterminate(true);
+        syncBar.setIndeterminateTintList(ColorStateList.valueOf(PlayerStyle.ACCENT));
+        syncBar.setBackground(round(0x33ffffff,3));
+        syncBar.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        syncBar.setVisibility(GONE);
+        LinearLayout.LayoutParams bar=new LinearLayout.LayoutParams(WRAP,dp(5));
+        bar.setMargins(0,dp(14),0,dp(6));
+        state.addView(syncBar,bar);
         status=label("",a.tv?16:14,MUTED,false);status.setPadding(0,dp(6),0,0);
         status.setGravity(Gravity.CENTER); status.setSingleLine(false);status.setMaxLines(2);
         state.addView(status,WRAP,WRAP);
@@ -270,6 +282,8 @@ final class PlayerStage extends FrameLayout {
         subtitle.setTextSize(large?19:16);subtitle.setTextColor(large?WHITE:MUTED);
         status.setTextSize(large?20:(a.tv?16:14));status.setTextColor(large?WHITE:MUTED);
         statusChannel.setTextSize(large?30:(a.tv?27:21));
+        int barWidth=a.tv?276:216;
+        syncBar.getLayoutParams().width=dp(width>48?Math.min(width-48,barWidth):barWidth);
         schedule.setTextSize(large?18:15);
         // Size the pair from the two-line case even when the next slot is unknown.
         // Both controls then share the same capsule ends and vertical hit bounds.
@@ -614,6 +628,12 @@ final class PlayerStage extends FrameLayout {
         numberBadge.setText(number);
         numberBadge.setVisibility(number.isEmpty()?GONE:VISIBLE);
     }
+    private void syncProgress(boolean show){
+        if(show==(syncBar.getVisibility()==VISIBLE))return;
+        syncBar.setVisibility(show?VISIBLE:GONE);
+        statusChannel.setSingleLine(!show);
+        if(show)statusChannel.setMaxLines(2);
+    }
     void stop(boolean keepPicture){
         clearCaptions();
         landscape.clear();
@@ -624,6 +644,7 @@ final class PlayerStage extends FrameLayout {
             backdrop.reset();if(a.wide)setBackgroundColor(Color.BLACK);
         }
         scheduled=false;a.main.removeCallbacks(revealBuffer);
+        syncProgress(false);
         spinner.setVisibility(GONE);state.setVisibility(GONE);
     }
     private void updateSchedule(){
@@ -655,6 +676,8 @@ final class PlayerStage extends FrameLayout {
     void update(){
         boolean portrait=!a.wide&&!clean&&!browsing;
         boolean present=a.channel!=null;
+        boolean syncing=a.openingCatalog&&a.foreground&&!present&&a.session==null&&
+            !a.rendering&&!a.failed&&!a.paused&&!a.waiting;
         boolean saved=present&&ChannelGuide.favorite(a,a.channel);
         String name=present?a.channel.name:LauncherIcon.appName(a);
         LauncherIcon icon=LauncherIcon.current(a);
@@ -669,8 +692,8 @@ final class PlayerStage extends FrameLayout {
         scope.setEnabled(!a.shown.isEmpty());
         block.setEnabled(present);
         block.setContentDescription(present?"屏蔽本台 "+name:"屏蔽本台");
-        station.setText(name);
-        badge.setText(a.paused?"暂停":a.failed?(a.waiting?"离线":"不可用"):a.buffering?(a.rendering?"缓冲":"连接中"):"直播");
+        station.setText(syncing?"频道列表":name);
+        badge.setText(syncing?"同步中":a.paused?"暂停":a.failed?(a.waiting?"离线":"不可用"):a.buffering?(a.rendering?"缓冲":"连接中"):"直播");
         badge.setBackground(round(a.rendering&&!a.paused&&!a.buffering?0xffd02947:0x30ffffff,7));
         // Reserve only the actual label and touch target. Large type must still show the channel number.
         int titleRoom=getResources().getDisplayMetrics().widthPixels-footer.getPaddingLeft()-footer.getPaddingRight()
@@ -689,11 +712,18 @@ final class PlayerStage extends FrameLayout {
         setKeepScreenOn(a.session!=null&&!a.paused);
         boolean rebuffer=a.rendering&&a.buffering;
         shade.setVisibility(frameVisible?GONE:VISIBLE);
-        statusChannel.setText(name);
-        statusChannel.setVisibility(!present||rebuffer||(portrait&&!holding)||(!a.wide&&browsing&&!holding)?GONE:VISIBLE);
-        status.setText(a.waiting?(a.tv?"网络断开，恢复后自动重试":"Wi-Fi 已断开，恢复后自动重试"):
-            audioOnly&&!a.paused&&!a.buffering?"正在播放音频":a.message);
-        statusIcon.setVisibility(a.failed||a.paused||audioOnly?VISIBLE:GONE);
+        syncProgress(syncing);
+        if(syncing){
+            statusChannel.setText(a.firstCatalogSync?"首次安装，正在同步频道":"正在准备频道");
+            statusChannel.setVisibility(VISIBLE);
+            status.setText(a.areaResolving?"正在识别地区":"正在加载本地频道");
+        }else{
+            statusChannel.setText(name);
+            statusChannel.setVisibility(!present||rebuffer||(portrait&&!holding)||(!a.wide&&browsing&&!holding)?GONE:VISIBLE);
+            status.setText(a.waiting?(a.tv?"网络断开，恢复后自动重试":"Wi-Fi 已断开，恢复后自动重试"):
+                audioOnly&&!a.paused&&!a.buffering?"正在播放音频":a.message);
+        }
+        statusIcon.setVisibility(!syncing&&(a.failed||a.paused||audioOnly)?VISIBLE:GONE);
         statusIcon.setImageResource(a.paused?R.drawable.ic_pause:a.waiting?R.drawable.ic_wifi_off:
             a.failed?R.drawable.ic_circle_alert:R.drawable.ic_volume_2);
         boolean canRetry=a.failed&&!browsing&&present;
@@ -705,7 +735,7 @@ final class PlayerStage extends FrameLayout {
         if(landscape.visible()){
             scheduled=false;a.main.removeCallbacks(revealBuffer);
             spinner.setVisibility(GONE);state.setVisibility(GONE);
-        }else if(a.buffering){
+        }else if(a.buffering&&!syncing){
             if(!scheduled&&spinner.getVisibility()!=VISIBLE){
                 scheduled=true;state.setVisibility(GONE);
                 a.main.postDelayed(revealBuffer,BUFFER_HINT_MS);
@@ -713,7 +743,7 @@ final class PlayerStage extends FrameLayout {
         }else{
             scheduled=false;a.main.removeCallbacks(revealBuffer);
             spinner.setVisibility(GONE);
-            state.setVisibility(a.failed||a.paused||audioOnly?VISIBLE:GONE);
+            state.setVisibility(syncing||a.failed||a.paused||audioOnly?VISIBLE:GONE);
         }
     }
 }

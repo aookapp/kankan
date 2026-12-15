@@ -37,7 +37,17 @@ public class VsPanelTest {
         @Override void leaveTelevision(){systemBacks++;super.leaveTelevision();}
         @Override void fetchBuiltins(android.net.Network n,Regional.Current current){}
         @Override void fetchDirectory(android.net.Network n, boolean force){}
-        @Override Regional.Area readArea(android.net.Network n){return new Regional.Area("41","mobile");}
+        final Queue<Runnable> lookups=new ArrayDeque<>();
+        Regional.Area areaAnswer=new Regional.Area("41","mobile");
+        Runnable beforeAreaReply;
+        @Override void regionLookupTask(Runnable task){lookups.add(task);}
+        @Override Regional.Area readArea(android.net.Network n){
+            Regional.Area result=areaAnswer;
+            Runnable action=beforeAreaReply;
+            beforeAreaReply=null;
+            if(action!=null)action.run();
+            return result;
+        }
         @Override byte[] readRegionalList(android.net.Network n,String id){throw new AssertionError("No live downloads");}
         @Override void regionTask(Runnable task){/* offline scenario, no network operations */}
         @Override boolean autoOpen(){return false;}
@@ -1558,7 +1568,45 @@ public class VsPanelTest {
         assertNull(panel());assertTrue(a.wide);
         assertEquals(tunes,a.tunes);
     }
-    public void automaticRegion() throws Exception {
+    private void firstSync(String display,String prefix) throws Exception {
+        try {
+            setup(display);
+            a.release();
+            a.channel=null;
+            if(signal!=null)signal.setVisibility(View.GONE);
+            a.openingCatalog=true;
+            a.firstCatalogSync=true;
+            a.areaResolving=true;
+            a.render();
+            capture(prefix+"-first-sync");
+            assertTrue(a.player.syncBar.isShown());
+            assertTrue(a.player.syncBar.isIndeterminate());
+            assertTrue(a.player.syncBar.getWidth()>0);
+            assertTrue(a.player.statusChannel.isShown());
+            assertEquals("首次安装，正在同步频道",a.player.statusChannel.getText().toString());
+            assertEquals("正在识别地区",a.player.status.getText().toString());
+
+            a.areaResolving=false;
+            a.render();settle();
+            assertTrue(a.player.syncBar.isShown());
+            assertEquals("正在加载本地频道",a.player.status.getText().toString());
+            a.cancelOpening();
+            if(signal!=null)signal.setVisibility(View.VISIBLE);
+            a.choose(a.shown.get(2));settle();
+            assertTrue(a.rendering);
+            assertEquals(View.GONE,a.player.syncBar.getVisibility());
+            assertFalse(a.player.statusChannel.isShown());
+        } finally {
+            teardown();
+        }
+    }
+
+    @Test public void firstSyncOnlyAppearsWhileWaitingForTheFirstChannel() throws Exception {
+        firstSync("w960dp-h540dp-land-television","tv");
+        firstSync("w360dp-h800dp-port","phone");
+    }
+
+    private android.net.Network attachRegionWifi(){
         android.net.ConnectivityManager cm=a.getSystemService(android.net.ConnectivityManager.class);
         shadowOf(cm).setActiveNetworkInfo(org.robolectric.shadows.ShadowNetworkInfo.newInstance(
             android.net.NetworkInfo.DetailedState.CONNECTED,android.net.ConnectivityManager.TYPE_WIFI,0,true,
@@ -1567,6 +1615,127 @@ public class VsPanelTest {
         android.net.NetworkCapabilities caps=org.robolectric.shadows.ShadowNetworkCapabilities.newInstance();
         shadowOf(caps).addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI);
         shadowOf(cm).setNetworkCapabilities(n,caps);
+        assertEquals(n,Node.wifi(a));
+        return n;
+    }
+
+    private void regionChoice(String label){
+        if(!a.tv){tapLabel(label);return;}
+        focusRow(label,"自动识别".equals(label)?KeyEvent.KEYCODE_DPAD_UP:KeyEvent.KEYCODE_DPAD_DOWN);
+        press(KeyEvent.KEYCODE_DPAD_CENTER);
+    }
+
+    private void changeRegionWhileUpdating(String display) throws Exception {
+        try {
+            setup(display);
+            Regional.invalidate();
+            android.net.Network network=attachRegionWifi();
+            assertTrue(Terms.online(a));
+            a.openPanel(LiveActivity.SETTINGS);settle();
+            Dialog sheet=a.chooser;
+            regionChoice("地区");screen(Page.REGION);
+            regionChoice("运营商");screen(Page.CARRIER);
+            regionChoice("电信");screen(Page.REGION);
+            assertFalse(Regional.auto(a));
+            assertEquals("telecom",Node.carrier(a));
+            assertTrue("Keep the manual list request in flight",a.areaLoading);
+            assertFalse(a.areaResolving);
+            assertNotNull(panelText("电信"));
+            assertNull(panelText("识别中"));
+            LiveSession playing=a.session;
+            int tunes=a.tunes;
+
+            // The list worker is deliberately stalled. Switching must still start a lookup.
+            regionChoice("自动识别");screen(Page.REGION);
+            assertTrue(Regional.auto(a));
+            assertTrue(a.areaResolving);
+            assertNotNull(panelText("识别中"));
+            assertEquals(1,a.lookups.size());
+
+            // Let a real lookup reach readArea, then toggle off and back on before it returns.
+            a.areaAnswer=new Regional.Area("32","unicom");
+            a.beforeAreaReply=()->{
+                regionChoice("自动识别");
+                assertFalse(Regional.auto(a));
+                assertFalse(a.areaResolving);
+                regionChoice("自动识别");
+                assertTrue(Regional.auto(a));
+                assertTrue(a.areaResolving);
+            };
+            a.lookups.remove().run();settle();
+            assertNull(a.beforeAreaReply);
+            assertEquals("A new lookup is required after switching back on",1,a.lookups.size());
+            assertNotEquals("32",Node.region(a));
+            assertTrue("The obsolete callback must not clear the new lookup",a.areaResolving);
+
+            a.areaAnswer=new Regional.Area("41","mobile");
+            a.lookups.remove().run();settle();
+            assertTrue(Regional.active(a,network));
+            assertTrue(Regional.auto(a));
+            assertFalse(a.areaResolving);
+            assertNotNull(panelText("河南"));
+            assertNotNull(panelText("移动"));
+            assertNull(panelText("识别中"));
+            assertTrue("The local list is still updating",a.areaLoading);
+            assertTrue(a.lookups.isEmpty());
+
+            // Re-enable on the same network. Its confirmed result stays visible during verification.
+            regionChoice("自动识别");assertFalse(Regional.auto(a));
+            regionChoice("自动识别");assertTrue(Regional.auto(a));
+            assertTrue(Regional.active(a,network));
+            assertNotNull(panelText("移动"));
+            assertEquals(1,a.lookups.size());
+            a.lookups.remove().run();settle();
+            assertFalse(a.areaResolving);
+            assertSame(sheet,a.chooser);
+            screen(Page.REGION);
+            if(a.tv)assertEquals("自动识别",current().getFocus());
+
+            // An unsuccessful lookup must not be mistaken for a list that is still loading.
+            Regional.invalidate();
+            a.areaAnswer=null;
+            a.refreshArea();
+            a.lookups.remove().run();
+            shadowOf(Looper.getMainLooper()).idle();
+            assertTrue(a.areaResolving);
+            assertTrue(a.lookups.isEmpty());
+            waitMs(400);
+            assertEquals(1,a.lookups.size());
+            a.lookups.remove().run();settle();
+            assertFalse(a.areaResolving);
+            assertNull(panelText("识别中"));
+            assertNotNull(panelText("未能识别，可手动选择省份和运营商"));
+            assertSame(playing,a.session);
+            assertEquals(tunes,a.tunes);
+
+            // The toggle is not permission to identify the network without consent.
+            a.areas.cancel();
+            Terms.choose(a,true,false);
+            a.render();settle();
+            regionChoice("自动识别");
+            Dialog terms=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            assertNotNull(terms);assertNotSame(sheet,terms);
+            try {
+                assertTrue(terms.isShowing());
+                assertFalse(Terms.online(a));
+                assertFalse(Regional.auto(a));
+                assertTrue(a.lookups.isEmpty());
+            } finally { terms.dismiss(); }
+        } finally {
+            teardown();
+            Regional.invalidate();
+        }
+    }
+
+    @Test public void phoneRegionToggleInterruptsPendingWork() throws Exception {
+        changeRegionWhileUpdating("w360dp-h800dp-port");
+    }
+    @Test public void televisionRegionToggleInterruptsPendingWork() throws Exception {
+        changeRegionWhileUpdating("w960dp-h540dp-land-television");
+    }
+
+    public void automaticRegion() throws Exception {
+        android.net.Network n=attachRegionWifi();
         assertTrue(Regional.select(a,new Regional.Area("41","mobile"),true,n,true));
         a.quickMenu();settle();
         tap(130,537);screen(Page.SETTINGS);capture("auto-settings");

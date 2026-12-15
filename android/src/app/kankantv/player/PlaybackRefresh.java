@@ -84,7 +84,8 @@ final class PlaybackRefresh {
     }
     void offer(List<Channel> fresh){
         if(!a.canView())return;
-        if(a.chooser!=null&&a.channel!=null){
+        if(a.chooser!=null&&a.channel!=null&&
+                (!(a.chooser instanceof LiveActivity.PanelObserver)||!((LiveActivity.PanelObserver)a.chooser).showingRegion())){
             // Keep the visible menu stable until the viewer chooses a row or leaves.
             a.quiet.stop();
             pending=fresh;
@@ -100,7 +101,7 @@ final class PlaybackRefresh {
         Channel current=a.channel;
         Channel match=current==null?null:find(fresh,current.id);
         Catalog.Entry active=current==null||a.line<0||a.line>=current.sources.size()?null:current.sources.get(a.line);
-        if(match==null && manual && !networkChanged && active!=null && a.session!=null &&
+        if(match==null && !networkChanged && active!=null && a.session!=null &&
                 a.rendering && !a.paused && !a.buffering && !a.failed && !a.waiting){
             match=continuingStream(fresh,active);
         }
@@ -111,6 +112,11 @@ final class PlaybackRefresh {
         }
         if(current!=null&&match==null&&index(a.shown,current.id)>=0)formerOrder=a.shown;
         a.all=fresh;
+        if(a.openingCatalog && current==null && !networkChanged && !manual){
+            a.refreshChannels();
+            a.finishOpening(false);
+            return;
+        }
         if(a.paused&&!manual){
             // A paused decoder was released. Do not resume it for a network
             // event. A subsequent play action resolves the current link again.
@@ -124,24 +130,8 @@ final class PlaybackRefresh {
             // or removed. Never repurpose its array index for a different URL.
             if(line>=0){a.channel=match;a.line=line;}
             a.refreshChannels();
-            if(a.deferredStation!=null && a.automatic&&!a.rendering&&!a.paused){
-                Channel preferred=find(a.shown,a.deferredStation);
-                if(preferred!=null){
-                    a.deferredStation=null;
-                    if(preferred!=a.channel)a.startChannel(preferred,true);
-                }
-            }
             if(a.rendering&&!a.paused&&!a.buffering)a.quiet.stable();
             return;
-        }
-        if(!networkChanged&&!manual&&a.automatic&&a.failed&&a.deferredStation!=null){
-            a.refreshChannels();
-            Channel preferred=find(a.shown,a.deferredStation);
-            if(preferred!=null){
-                a.deferredStation=null;
-                a.startChannel(preferred,true);
-                return;
-            }
         }
         if(!networkChanged&&!manual&&a.failed&&current!=null&&
                 (match==null || (line>=0&&match.sources.size()==current.sources.size()))){
@@ -152,7 +142,7 @@ final class PlaybackRefresh {
         a.release();
         a.channel=null;a.line=0;
         a.refreshChannels();
-        if(match!=null&&a.shown.contains(match))a.startChannel(match,true);
+        if(match!=null&&a.shown.contains(match))a.startChannel(match,manual||networkChanged||a.automatic);
         else a.openLast();
     }
 }

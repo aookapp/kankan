@@ -48,7 +48,14 @@ public class LiveActivity extends Activity {
     private int importTicket;
     private Uri importUri;
     private AlertDialog confirmImport;
-    boolean areaLoading;
+    boolean areaLoading, areaResolving, openingCatalog, firstCatalogSync;
+    static final long FIRST_SYNC_MS=4000L, RESTORE_SYNC_MS=1600L;
+    private boolean openingExpired;
+    private final Runnable openingLimit=()->finishOpening(true);
+    private final Runnable afterNumber=()->finishOpening(false);
+    // A playlist download may still be reading when the user asks for a fresh region.
+    private static final java.util.concurrent.ExecutorService REGION_LOOKUP=java.util.concurrent.Executors.newSingleThreadExecutor(
+        r->{Thread worker=new Thread(r,"KankanAreaLookup");worker.setDaemon(true);return worker;});
     String areaStatus="";
     static final java.util.concurrent.ExecutorService AREA_IO=java.util.concurrent.Executors.newFixedThreadPool(
         2,r->{Thread worker=new Thread(r,"KankanRegion");worker.setDaemon(true);return worker;});
@@ -69,7 +76,8 @@ public class LiveActivity extends Activity {
     String number="", message="正在打开直播";
     final Runnable tuneNumber=this::confirmNumber;
     final Runnable hideBadgeTask=()->hideBadge();
-    String deferredStation;
+    // A temporary national fallback must not overwrite a missing local favourite.
+    private boolean keepLastStation;
     private void hideBadge(){if(number.isEmpty())player.showNumber("");}
     private void announceStation(){
         if((!wide&&!player.clean)||channel==null||!number.isEmpty()||chooser!=null)return;
@@ -192,17 +200,65 @@ public class LiveActivity extends Activity {
     void startViewing(){
         if(viewing||!foreground||isFinishing()||isDestroyed()||!Terms.ready(this))return;
         viewing=true;
+        long openedAt=SystemClock.elapsedRealtime();
+        areas.start();
         reload();
         main.postDelayed(updateClock,60000);
-        openLast();
-        areas.start();
+        beginOpening(openedAt);
         personal.refreshSaved();
         readImport();
         updates.enter();
     }
-    void openLast(){
-        if(!canView())return;
-        deferredStation=null;
+    private void beginOpening(long openedAt){
+        String id=prefs().getString("lastStation","");
+        // A known playable station, a personal list and offline playback never wait for IP.
+        if(!areaResolving || !"all".equals(Node.profile(this)) ||
+                PlaybackRefresh.find(shown,id)!=null || (id.isEmpty()&&!shown.isEmpty()&&shown.get(0).personal)){
+            openLast();
+            return;
+        }
+        openingCatalog=true;
+        firstCatalogSync=id.isEmpty()&&!prefs().getBoolean("catalog.opened",false);
+        long budget=firstCatalogSync?FIRST_SYNC_MS:RESTORE_SYNC_MS;
+        main.postDelayed(openingLimit,Math.max(0,budget-(SystemClock.elapsedRealtime()-openedAt)));
+        render();
+    }
+    void cancelOpening(){
+        openingCatalog=firstCatalogSync=openingExpired=false;
+        main.removeCallbacks(openingLimit);
+        main.removeCallbacks(afterNumber);
+    }
+    // Only the initial, uncommitted selection may be delayed. A late catalogue
+    // cannot preempt an already started decoder, even before its first frame.
+    void finishOpening(boolean deadline){
+        if(!openingCatalog||!canView())return;
+        openingExpired|=deadline;
+        if(!number.isEmpty())return;
+        String id=prefs().getString("lastStation","");
+        Channel ready=PlaybackRefresh.find(shown,id);
+        // Fixed station numbers can put a national-only row before every local
+        // row. Select the first actual match without changing any numbers.
+        if(ready==null && id.isEmpty()){
+            for(Channel item:shown){
+                if(item.personal){ready=item;break;}
+                for(Catalog.Entry e:item.sources){
+                    if(e.operator!=null || "hn".equals(e.feed) || (e.feed!=null && e.feed.startsWith("local-"))){
+                        ready=item;break;
+                    }
+                }
+                if(ready!=null)break;
+            }
+        }
+        if(!openingExpired&&ready==null)return;
+        if(firstCatalogSync)prefs().edit().putBoolean("catalog.opened",true).apply();
+        cancelOpening();
+        if(ready==null)openLast(false);
+        else {keepLastStation=false;startChannel(ready,true);}
+    }
+    void openLast(){openLast(true);}
+    private void openLast(boolean autoFallback){
+        if(!canView()||openingCatalog)return;
+        keepLastStation=false;
         refreshChannels();
         if(shown.isEmpty()){
             boolean hidden=!HiddenChannels.items(this).isEmpty();
@@ -214,16 +270,16 @@ public class LiveActivity extends Activity {
         String id=prefs().getString("lastStation","");
         Channel first=PlaybackRefresh.find(shown,id);
         if(first==null)first=shown.get(0);
-        // Give a missing local station a chance before the first frame only.
-        if(!id.isEmpty()&&!first.matchesId(id)&&Regional.auto(this)&&"all".equals(Node.profile(this))
-                && !Regional.active(this,Node.wifi(this)))deferredStation=id;
-        startChannel(first,true);
+        keepLastStation=!id.isEmpty()&&!first.matchesId(id)&&Regional.auto(this)&&"all".equals(Node.profile(this))
+                && (!autoFallback || !Regional.active(this,Node.wifi(this)));
+        startChannel(first,autoFallback);
     }
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
         setIntent(intent);
         closePanels();
         if(!canView())return;
+        if(openingCatalog)return;
         if(session==null||failed||paused)openLast();
         if(viewing){areas.reopen();personal.refreshSaved();}
     }
@@ -240,6 +296,7 @@ public class LiveActivity extends Activity {
     }
     @Override protected void onStop(){
         foreground=viewing=false;
+        cancelOpening();
         stopOrientationWatch();
         clearUndo();
         importTicket++;importing=false;
@@ -253,19 +310,26 @@ public class LiveActivity extends Activity {
     @Override protected void onDestroy(){release();super.onDestroy();}
 
     void reload(){
+        cancelOpening();
         catalog.reset();
         all=visibleCatalogue();
         channel=null;line=0;failed=false;message="正在打开直播";
         refreshChannels();
     }
     void regionTask(Runnable task){AREA_IO.execute(task);}
+    private java.util.concurrent.Future<?> regionJob;
+    void regionLookupTask(Runnable task){regionJob=REGION_LOOKUP.submit(task);}
+    void cancelRegionLookup(){
+        if(regionJob!=null)regionJob.cancel(true);
+        regionJob=null;
+    }
     byte[] readSubscription(Network n,String url) throws IOException {return SubscriptionReader.read(this,n,url);}
     void fetchBuiltins(Network n,Regional.Current current){Lists.refreshBuiltins(this,n,current);}
     void fetchDirectory(Network n,boolean force){Regional.updateDirectory(this,n,force);}
     void refreshArea(){areas.refresh(true);}
     Regional.Area readArea(Network network) throws Exception{return Regional.lookup(this,network);}
     byte[] readRegionalList(Network network,String id)throws IOException{return Regional.download(this,network,id);}
-    boolean chooseArea(String code,String carrier){deferredStation=null;return areas.choose(code,carrier,false);}
+    boolean chooseArea(String code,String carrier){keepLastStation=false;return areas.choose(code,carrier,false);}
     void detectArea(){areas.choose("00","unknown",true);}
     void setMigu(boolean enabled){
         if(!canView()||!AppConfig.subscriptions(this)||!"mobile".equals(Node.carrier(this))||Node.busy)return;
@@ -277,7 +341,7 @@ public class LiveActivity extends Activity {
     public boolean setOfficialBlocklist(boolean enabled){
         if(!canView()||!OfficialBlocklist.setEnabled(this,enabled))return false;
         clearNumber();
-        deferredStation=null;
+        keepLastStation=false;
         if(pairing!=null)pairing.close();
         if(Node.busy&&!Node.syncing)Node.cancel();
         // Apply the selection immediately, even while the settings panel is open.
@@ -288,12 +352,20 @@ public class LiveActivity extends Activity {
 
     void switchCatalog(boolean networkChanged){
         if(!canView())return;
+        if(networkChanged)cancelOpening();
         if(networkChanged)catalog.apply(ChannelGuide.load(this),true,false);
         else acceptCatalog(ChannelGuide.load(this));
     }
     void applySelection(){
-        deferredStation=null;
+        cancelOpening();
+        keepLastStation=false;
         catalog.apply(ChannelGuide.load(this),false,true);
+    }
+    void areaSelectionChanged(){
+        if(pairing!=null)pairing.close();
+        clearNumber();
+        // A change of region affects future tunes, not the current live decoder.
+        catalog.apply(ChannelGuide.load(this),false,false);
     }
     void acceptCatalog(List<Channel> fresh){catalog.offer(fresh);}
 
@@ -348,7 +420,7 @@ public class LiveActivity extends Activity {
         clearUndo();
         HiddenChannels.hide(this,item);
         undoId=item.id;restorePlaying=current;undoIntent=tuneIntent;
-        if(item.matchesId(deferredStation))deferredStation=null;
+        if(item.matchesId(prefs().getString("lastStation","")))keepLastStation=false;
         // The visible rows, remote pairing and any in-flight number must change together.
         clearNumber();catalog.reset();
         if(pairing!=null)pairing.close();
@@ -536,7 +608,7 @@ public class LiveActivity extends Activity {
         }
         if(!id.equals(Node.profile(this))){
             areas.cancel();
-            deferredStation=null;
+            keepLastStation=false;
             if(pairing!=null)pairing.close();
             release();
             prefs().edit().putString("profile",id).remove("ended.http").remove("last.http")
@@ -640,7 +712,7 @@ public class LiveActivity extends Activity {
         });
     }
     private void imported(){
-        areas.cancel();catalog.reset();closePanels();deferredStation=null;
+        areas.cancel();catalog.reset();closePanels();keepLastStation=false;
         if(session!=null){
             acceptCatalog(ChannelGuide.load(this));
             toast("已导入，换台时使用新列表");
@@ -672,6 +744,7 @@ public class LiveActivity extends Activity {
         pairing.show();
     }
     void clearNumber(){
+        if(openingCatalog&&!number.isEmpty())main.post(afterNumber);
         main.removeCallbacks(tuneNumber);main.removeCallbacks(hideBadgeTask);
         catalog.endNumber();
         number="";
@@ -688,7 +761,7 @@ public class LiveActivity extends Activity {
     void choose(Channel item){
         if(!canView()||item==null||HiddenChannels.contains(this,item.id))return;
         tuneIntent++;
-        deferredStation=null;
+        keepLastStation=false;
         catalog.flush();
         Channel current=PlaybackRefresh.find(all,item.id);
         if(current==null){toast("该频道已移除，请重新选择");return;}
@@ -698,8 +771,9 @@ public class LiveActivity extends Activity {
         if(!canView()||!item.personal||HiddenChannels.contains(this,item.id))return;
         int index=PlaybackRefresh.source(ChannelGuide.ranked(this,item),source);
         if(index<0)return;
+        cancelOpening();
         tuneIntent++;
-        deferredStation=null;
+        keepLastStation=false;
         advance.manual();
         catalog.tuned();
         clearNumber();
@@ -709,6 +783,7 @@ public class LiveActivity extends Activity {
     }
     void startChannel(Channel item,boolean auto){
         if(!canView()||HiddenChannels.contains(this,item.id))return;
+        cancelOpening();
         advance.manual();
         catalog.tuned();
         clearNumber();
@@ -728,7 +803,7 @@ public class LiveActivity extends Activity {
     void step(int delta){
         if(!canView())return;
         clearNumber();
-        deferredStation=null;
+        keepLastStation=false;
         catalog.flush();
         Channel next=catalog.adjacent(delta);
         if(next==null){showChannels();return;}
@@ -765,7 +840,7 @@ public class LiveActivity extends Activity {
     }
     void togglePlay(){
         if(!canView())return;
-        deferredStation=null;
+        keepLastStation=false;
         if(channel==null){showChannels();return;}
         tuneIntent++;
         if(recovery.waiting()){
@@ -789,7 +864,7 @@ public class LiveActivity extends Activity {
     void changeLine(int delta){
         if(!canView())return;
         clearNumber();
-        deferredStation=null;
+        keepLastStation=false;
         if(channel==null)return;
         catalog.flush();
         Channel latest=PlaybackRefresh.find(all,channel.id);
@@ -802,7 +877,7 @@ public class LiveActivity extends Activity {
     }
     boolean selectLine(String station,String source){
         if(!canView())return false;
-        deferredStation=null;
+        keepLastStation=false;
         catalog.flush();
         if(channel!=null&&channel.id.equals(station)){
             Channel latest=PlaybackRefresh.find(all,station);
@@ -825,7 +900,10 @@ public class LiveActivity extends Activity {
         player.update();
         if(chooser instanceof PanelObserver)((PanelObserver)chooser).refresh();
     }
-    interface PanelObserver {void refresh();}
+    interface PanelObserver {
+        void refresh();
+        default boolean showingRegion(){return false;}
+    }
     Dialog createPanel(int screen) throws ReflectiveOperationException {
         // The offline Java-only test harness has no Compose classes.
         return (Dialog)Class.forName("app.kankantv.player.VsPanel")
@@ -1063,7 +1141,7 @@ public class LiveActivity extends Activity {
                         if(Terms.online(LiveActivity.this))Broadband.playing(LiveActivity.this,activeSource);
                         if(Terms.testing(LiveActivity.this))
                             ChannelGuide.played(LiveActivity.this,activeSource,(int)(SystemClock.elapsedRealtime()-started));
-                        if(deferredStation==null)rememberStation();
+                        if(!keepLastStation)rememberStation();
                         if(autoOpen() && updates.enabled())main.post(()->{
                             if(canView() && generation==run && rendering && !buffering && !paused)updates.enter();
                         });
@@ -1184,7 +1262,7 @@ public class LiveActivity extends Activity {
                             playLine(nextLine);
                         }else if(automatic && fallback<Math.min(2,shown.size()-1)){
                             fallback++;
-                            int next=(shown.indexOf(channel)+1)%shown.size();
+                            int next=(PlaybackRefresh.index(shown,channel.id)+1)%shown.size();
                             channel=ChannelGuide.ranked(LiveActivity.this,shown.get(next));
                             attempts=0;playLine(0);
                         }else fail(reason);

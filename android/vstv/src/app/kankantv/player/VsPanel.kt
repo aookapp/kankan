@@ -222,6 +222,10 @@ object VsPanel {
             if(hasFocus) PlaybackWindow.hide(window)
         }
         override fun refresh(){state.version++}
+        override fun showingRegion() = when (state.current.page) {
+            Page.REGION, Page.PROVINCE, Page.CARRIER -> true
+            else -> false
+        }
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             if(event.keyCode==KeyEvent.KEYCODE_PAGE_UP||event.keyCode==KeyEvent.KEYCODE_PAGE_DOWN){
                 val move=if(event.keyCode==KeyEvent.KEYCODE_PAGE_UP)KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
