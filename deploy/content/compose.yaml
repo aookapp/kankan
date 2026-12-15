@@ -3,7 +3,7 @@ services:
     build:
       context: ../..
       dockerfile: deploy/content/Dockerfile
-    image: kankan-content:2.1.2
+    image: kankan-content:2.1.3
     user: "${KANKAN_CONTENT_UID:-10001}:${KANKAN_CONTENT_GID:-10001}"
     restart: "no"
     read_only: true

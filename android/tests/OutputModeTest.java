@@ -60,7 +60,8 @@ public class OutputModeTest {
         Regional.invalidate();
     }
 
-    private void start(boolean alternate)throws Exception{
+    private void start(boolean alternate)throws Exception{start(alternate,false);}
+    private void start(boolean alternate,boolean expectedTexture)throws Exception{
         String data="#EXTM3U\n#EXTINF:-1,One\nhttps://example.org/a.m3u8\n"+
                 (alternate?"#EXTINF:-1,One\nhttps://example.org/b.m3u8\n":"")+
                 "#EXTINF:-1,Two\nhttps://example.org/c.m3u8\n";
@@ -71,7 +72,7 @@ public class OutputModeTest {
         a.choose(a.shown.get(0));
         assertEquals(alternate?2:1,a.channel.sources.size());
         frame();
-        output(false);
+        output(expectedTexture);
     }
 
     private void frame(){
@@ -93,6 +94,73 @@ public class OutputModeTest {
     private void failure(String reason){
         a.events.onFailure(reason);
         shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    @Test public void knownOverlayClassDoesNotDependOnPhoneModelOrStationName(){
+        assertTrue(DisplayChoice.legacyOverlay(26,"QCOM"));
+        assertTrue(DisplayChoice.legacyOverlay(27,"qcom"));
+        assertFalse(DisplayChoice.legacyOverlay(25,"qcom"));
+        assertFalse(DisplayChoice.legacyOverlay(28,"qcom"));
+        assertFalse(DisplayChoice.legacyOverlay(27,"other"));
+        assertFalse(DisplayChoice.legacyOverlay(27,null));
+    }
+
+    @Test @Config(sdk={26,27})
+    public void qualifyingPhonesUseOneTextureFromFirstTuneAcrossHdUhdAndNewUrls()throws Exception{
+        org.robolectric.shadows.ShadowBuild.setHardware("qcom");
+        start(true,true);
+        View first=a.player.videoOutput();
+        assertEquals(1,a.plays.size());
+        assertEquals(VideoDecode.Mode.AUTO,a.decodeMode());
+        assertEquals(Boolean.TRUE,a.textures.get(0));
+        String id=a.channel.sources.get(a.line).id;
+        assertFalse(DisplayChoice.preferTexture(a,id,true));
+        assertFalse(DisplayChoice.history(a).contains(id));
+        a.changeLine(1);output(true);frame();
+        assertEquals(2,a.plays.size());
+        for(int i=0;i<10;i++){
+            a.step(1);
+            a.events.onLegacyUhd();
+            a.events.onSize(i%2==0?1920:3840,i%2==0?1080:2160);
+            a.events.onPlaying(true);
+            shadowOf(Looper.getMainLooper()).idle();
+            output(true);
+            assertSame(first,a.player.videoOutput());
+            assertEquals(i+3,a.plays.size());
+            assertEquals(i+2,a.releases);
+        }
+        assertTrue(DisplayChoice.preferTexture(a,"unseen-source",false));
+        assertEquals(VideoDecode.Mode.AUTO,a.decodeMode());
+    }
+
+    @Test @Config(sdk={26,27})
+    public void automaticPhoneDefaultRespectsExplicitOffAndFailureCooldown()throws Exception{
+        org.robolectric.shadows.ShadowBuild.setHardware("qcom");
+        start(false,true);
+        a.setCompatibleDisplay(false);output(false);frame();
+        a.step(1);output(true);
+        String next=a.channel.sources.get(0).id;
+        int count=a.plays.size();
+        failure("无法启动播放器");
+        output(false);
+        assertEquals(count+1,a.plays.size());
+        assertFalse(DisplayChoice.preferTexture(a,next,false));
+        assertFalse(DisplayChoice.canTry(a,next));
+        a.events.onLegacyUhd();shadowOf(Looper.getMainLooper()).idle();output(false);
+        frame();
+        a.step(-1);output(false);frame();
+        a.step(1);output(false);frame();
+        DisplayChoice.remember(a,next,false,System.currentTimeMillis()-DisplayChoice.RETRY_MS-1);
+        assertTrue(DisplayChoice.preferTexture(a,next,false));
+        a.step(-1);output(false);frame();
+        a.tv=true;a.step(1);output(false);
+    }
+
+    @Test @Config(sdk={23,30,35})
+    public void newerAndOlderPhonesKeepStandardOutput()throws Exception{
+        org.robolectric.shadows.ShadowBuild.setHardware("qcom");
+        start(false);
+        a.step(1);output(false);
     }
 
     @Test public void legacyHevcUhdWorksForBothFourKStations(){

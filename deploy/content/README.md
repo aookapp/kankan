@@ -5,10 +5,10 @@
 ## 在仓库根目录构建和离线演练
 
 ```sh
-docker build -f deploy/content/Dockerfile -t kankan-content:2.1.2 .
+docker build -f deploy/content/Dockerfile -t kankan-content:2.1.3 .
 docker run --rm --network none --memory=640m --memory-swap=640m \
   --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777 \
-  kankan-content:2.1.2
+  kankan-content:2.1.3
 ```
 
 默认命令 `sample` 无需挂载目录。它用临时目录执行示例生成与校验，打印两份清单和节目单的统计，随即清理。构建时需要 Node 22 基础镜像和锁定的 npm 依赖，离线主机可用 `docker save` 与 `docker load` 搬运同架构的成品镜像。跨架构可在对应主机重新构建。

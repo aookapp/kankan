@@ -86,7 +86,7 @@ internal fun PlaybackOptions(session: PanelSession, route: Route, revision: Int)
                         if(stillOn(output.id))session.push(Page.DECODER,output.id)
                     }
                     val compatible = a.compatibleDisplay()
-                    row("兼容显示",R.drawable.ic_tv_minimal_play,note="花屏或闪动时试用，仅本线路",tick=compatible) {
+                    row("兼容显示",R.drawable.ic_tv_minimal_play,note="花屏或闪动时可切换，手动选择仅对本线路生效",tick=compatible) {
                         if(stillOn(output.id))a.setCompatibleDisplay(!compatible)
                     }
                     if(hasCaptions)captionRow(output.id)

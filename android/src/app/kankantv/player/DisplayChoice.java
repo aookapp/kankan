@@ -20,16 +20,25 @@ final class DisplayChoice {
         Node.prefs(c).edit().putBoolean(MANUAL+id,texture).apply();
         history(c).edit().remove(id).apply();
     }
+    // On Oreo Qualcomm phones the overlay can show green/purple frames
+    // even for HD playback with valid decoder output. Pick the surface before
+    // the first tune, without reopening each new URL to learn its resolution.
+    static boolean legacyOverlay(int sdk,String hardware){
+        return (sdk==26||sdk==27) && "qcom".equalsIgnoreCase(hardware);
+    }
     static boolean preferTexture(Context c,String id,boolean tv){
         SharedPreferences p=Node.prefs(c);
         if(p.contains(MANUAL+id))return p.getBoolean(MANUAL+id,false);
-        return !tv && recent(history(c).getLong(id,0),System.currentTimeMillis())>0;
+        if(tv)return false;
+        int outcome=recent(history(c).getLong(id,0),System.currentTimeMillis());
+        return outcome>0 || (outcome==0 && legacyOverlay(Build.VERSION.SDK_INT,Build.HARDWARE));
     }
     static boolean canTry(Context c,String id){
         return !Node.prefs(c).contains(MANUAL+id)
                 && recent(history(c).getLong(id,0),System.currentTimeMillis())>=0;
     }
     static void succeeded(Context c,String id){
+        if(legacyOverlay(Build.VERSION.SDK_INT,Build.HARDWARE))return;
         if(!Node.prefs(c).contains(MANUAL+id))remember(c,id,true,System.currentTimeMillis());
     }
     static void failed(Context c,String id){

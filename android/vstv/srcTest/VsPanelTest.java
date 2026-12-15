@@ -410,10 +410,10 @@ public class VsPanelTest {
             assertEquals(5,a.lineTimeoutSeconds());
             a.openPanel(LiveActivity.PICTURE);settle();
             Dialog sheet=a.chooser;
-            tap(120,694);screen(Page.LINE_TIMEOUT);
+            tapLabel("换线超时");screen(Page.LINE_TIMEOUT);
             Route picker=current();
             for(int seconds:new int[]{10,15,20,5}){
-                tap(120,308+(seconds/5-1)*50);
+                tapLabel(seconds+" 秒");
                 assertEquals(seconds,a.lineTimeoutSeconds());
                 assertSame(sheet,a.chooser);assertSame(picker,current());
             }
@@ -569,13 +569,13 @@ public class VsPanelTest {
             showCaptions(0,"zh-Hans");
             a.openPanel(LiveActivity.PICTURE);settle();
             Dialog sheet=a.chooser;
-            tap(120,560);screen(Page.PICTURE);
+            tapLabel("字幕");screen(Page.PICTURE);
             assertEquals(CaptionTracks.OFF,a.captions().selected);
-            tap(120,560);screen(Page.PICTURE);
+            tapLabel("字幕");screen(Page.PICTURE);
             assertEquals(CaptionTracks.AUTO,a.captions().selected);
             CaptionTracks choices=showCaptions(0,"zh-Hans","en");
             assertEquals("简体中文",a.captions().activeLabel);
-            tap(120,560);screen(Page.CAPTIONS);
+            tapLabel("字幕");screen(Page.CAPTIONS);
             Route picker=current();
             String second=choices.options.get(1).id;
             tap(120,493);assertEquals(second,a.captions().selected);
@@ -1572,6 +1572,7 @@ public class VsPanelTest {
         try {
             setup(display);
             a.release();
+            a.clearNumber();
             a.channel=null;
             if(signal!=null)signal.setVisibility(View.GONE);
             a.openingCatalog=true;
