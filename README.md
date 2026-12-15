@@ -1,20 +1,22 @@
 # 看看TV
 
-**[官网下载与安装指南](https://aookapp.github.io/kankan/)**　·　[家庭公益站](https://aookapp.github.io/kankan/family/)　·　[直接下载 APK](https://github.com/aookapp/kankan/releases/download/v2.1.0/KankanCommunity-2.1.0.apk)　·　[版本说明和校验文件](https://github.com/aookapp/kankan/releases/latest)　·　[播放器源码](https://github.com/aookapp/kankan/tree/release/community)　·　[English](README.en.md)
+**[官网下载与安装指南](https://kk.935999.xyz/)**　·　[家庭公益站](https://kk.935999.xyz/family/)　·　[直接下载 APK](https://kk.935999.xyz/releases/2.1.1/KankanCommunity-2.1.1.apk)　·　[GitHub 备用下载](https://github.com/aookapp/kankan/releases/download/v2.1.1/KankanCommunity-2.1.1.apk)　·　[版本说明和校验文件](https://github.com/aookapp/kankan/releases/latest)　·　[播放器源码](https://github.com/aookapp/kankan/tree/release/community)　·　[English](README.en.md)
 
 [![看看TV 的手机播放页和电视选台界面](./docs/screens/cover.jpg)](./docs/screens.md)
 
 **看看TV 是一款免费的安卓直播播放器，电视和手机都能用。** 添加频道后，再打开会优先回到上次看的台。通用版不内置频道，图中内容为模拟演示。
 
+**2.1.1 新增官网入口。** 在“设置 → 关于看看TV”里，电视可以用手机扫码，手机可以直接打开网页。空列表也能进入「看看电视公益版」了解详情。播放器永久免费，无需购买会员或付费激活。
+
 ## 电视上，按熟悉的键就能换台
 
 按**上下键**换台，按**确认键**打开频道列表。左边找台，右边的节目接着播。按**菜单键**可以暂停或回到上一个台。
 
-**2.1.0 会在本机记住台号。** 第一次升级请核对常看的台号。以后隐藏其他台、重排或刷新列表，原来的号仍可用。打开「帮爸妈设置」，还能记住和恢复字号、换台方向和画面比例。
+**台号会保存在这台设备上。** 第一次升级请核对常看的台号。以后隐藏其他台、重排或刷新列表，原来的号仍可用。打开「帮爸妈设置」，还能记住和恢复字号、换台方向和画面比例。
 
 有多份订阅时，在「我的频道」选择主列表。同组同名的台可以共用备用线路。打开先用本机列表，后台刷新失败也能保留上次的频道。
 
-[陪长辈练习遥控器](https://aookapp.github.io/kankan/family/practice/?edition=community&icon=sun)　·　[打印一张看图卡](https://aookapp.github.io/kankan/family/cards/?edition=community&icon=sun)
+[陪长辈练习遥控器](https://kk.935999.xyz/family/practice/?edition=community&icon=sun)　·　[打印一张看图卡](https://kk.935999.xyz/family/cards/?edition=community&icon=sun)
 
 <p align="center">
   <a href="./docs/screens/tv-channels.png"><img src="./docs/screens/tv-channels.png" width="48%" alt="电视分组列表，左侧选择自然观察，右侧保留播放画面"></a>
@@ -44,20 +46,13 @@
 
 **[查看完整界面图册](./docs/screens.md)**，了解横屏播放、切换线路、画面比例和五款桌面图标。
 
-## 订阅文件
+## 自己添加频道
 
-| 文件 | 用途 |
-| --- | --- |
-| [cn.m3u](https://example.invalid/playlist.m3u) | 全国频道。实际可用性取决于线路和当前网络。 |
-| [hn.m3u](https://example.invalid/playlist.m3u) | 河南频道。部分线路要求对应的运营商网络。 |
-| [epg.xml](https://example.invalid/guide.xml) | 两份列表共用的节目单，按北京时间保留今天和明天。 |
-| [regions.json](https://example.invalid/directory.json) | 省份和运营商目录。 |
-
-使用现有订阅的播放器无需重新添加。首次订阅时，打开所需文件，复制 Raw 地址到播放器。请只使用有权访问的内容。
+公开下载的黄色通用版不附带频道。在「我的频道」里粘贴有权使用的直播链接、添加 M3U 订阅或导入本机播放列表。家里的电视可以用手机扫码添加。播放器免费使用，无需会员或激活码。
 
 ## 复刻与维护
 
 - [自建播放器、订阅和质量服务](https://github.com/aookapp/kankan/tree/release/community)。可从自己的列表开始，单独使用播放器不要求有服务器。
-- [维护订阅和检查更新](./docs/maintenance.md) · [维护记录](https://github.com/aookapp/kankan/tree/archive/maintenance)
+- [网站维护与版本核验](./docs/maintenance.md)
 
 ![GitHub Star 趋势](./docs/stars.svg)

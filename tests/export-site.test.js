@@ -1,0 +1,198 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const {createHash} = require('node:crypto');
+const {spawnSync} = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {Script} = require('node:vm');
+const {exportSite, renderSite, releaseInfo, readRelease} = require('../scripts/export-site');
+
+const root = path.resolve(__dirname, '..');
+const home = fs.readFileSync(path.join(root, 'docs/index.html'), 'utf8');
+const canonical = home.match(/rel="canonical" href="([^"]+)"/)[1];
+const approved = releaseInfo(home);
+const code = approved.link.split('/releases/')[0] + '/tree/release/community';
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function workspace(t) {
+    const temp = fs.realpathSync.native(os.tmpdir());
+    const parent = fs.mkdtempSync(path.join(temp, 'export-site-'));
+    t.after(() => {
+        assert.equal(path.dirname(parent), temp);
+        assert.ok(path.basename(parent).startsWith('export-site-'));
+        fs.rmSync(parent, {recursive:true, force:true});
+    });
+    return parent;
+}
+
+function checkLinks(site, prefix) {
+    const {files, release, folder} = site;
+    const targets = new Set([...files.keys(), folder + release.name, folder + 'SHA256SUMS.txt',
+        folder + 'CERTIFICATE-SHA256.txt']);
+    assert.equal(folder, 'releases/' + approved.version + '/');
+    const links = [];
+    let pages = 0;
+    for (const [name, text] of files) {
+        assert.doesNotMatch(name, /\.(?:md|m3u8?|xml|json|apk|zip|pem|p12|jks)$/i);
+        if (name.endsWith('.js')) new Script(text);
+        if (!name.endsWith('.html')) continue;
+        pages++;
+        assert.doesNotMatch(text, /\/releases\/(?:latest|download\/)|\.m3u8?\b|\.xml\b|KankanNode-/i);
+        if (prefix !== canonical && !prefix.startsWith(canonical)) assert.ok(!text.includes(canonical));
+        const location = new URL(name, prefix);
+        for (const [, attr, raw] of text.matchAll(/\b(href|src|srcset|content)="([^"]+)"/g)) {
+            const ref = raw.replaceAll('&amp;', '&');
+            if (attr === 'content' && !ref.startsWith('https:')) continue;
+            if (ref.startsWith('#')) {
+                assert.ok(text.includes('id="' + ref.slice(1) + '"'), ref);
+                continue;
+            }
+            const url = new URL(ref, location);
+            if (!url.href.startsWith(prefix)) {
+                assert.equal(attr, 'href');
+                assert.equal(url.href, code, name);
+                links.push(code);
+                continue;
+            }
+            let file = url.href.slice(prefix.length).split(/[?#]/)[0];
+            if (file.endsWith('/') || !file) {
+                assert.equal(location.protocol, 'https:', 'file links need an explicit index.html');
+                file += 'index.html';
+            }
+            assert.ok(targets.has(file), name + ' → ' + file);
+        }
+    }
+    assert.equal(pages, 4);
+    assert.equal(links.length, 3);
+    const main = files.get('index.html');
+    assert.ok(main.includes('id="apk" href="' + folder + release.name + '" download'));
+    assert.ok(main.includes(release.hash));
+    assert.ok(main.includes('href="' + folder + 'CERTIFICATE-SHA256.txt"'));
+    assert.ok(main.includes('href="' + folder + 'SHA256SUMS.txt"'));
+    assert.match(main, /通用版不内置频道/);
+    assert.match(files.get('family/index.html'), /暂未开放下载/);
+    assert.match(files.get('download/site.js').toString(), /chooseGuide\(choices\[0\]\)/);
+}
+
+test('portable pages support file URLs, moving the folder, and both launcher designs without a QR', () => {
+    const site = renderSite({});
+    assert.equal(site.files.size, 42);
+    checkLinks(site, 'file:///portable/site/');
+    checkLinks(site, 'file:///D:/portable/another/site/');
+    const home = site.files.get('index.html');
+    assert.doesNotMatch(home, /canonical|og:image|download\/qr\.png|扫码打开下载页|微信里|open-qr/);
+    assert.match(home, /解压整个文件夹/);
+    assert.doesNotMatch(site.files.get('download/site.js'), /open-qr|showModal|MicroMessenger/);
+    assert.match(home, /family\/practice\/index\.html\?edition=community/);
+    assert.match(site.files.get('family/family.js'), /a\[href="practice\/index\.html"\]/);
+    assert.match(site.files.get('family/practice/practice.js'), /'\.\.\/cards\/index\.html' \+ suffix/);
+    assert.match(site.files.get('family/cards/cards.js'), /'\.\.\/practice\/index\.html' \+ query/);
+    for (const name of ['practice', 'cards']) {
+        assert.match(site.files.get('family/' + name + '/' + name + '.js'), /'\.\.\/index\.html' \+ /);
+    }
+});
+
+test('a hosted site can move between the root and subdirectories without a QR', () => {
+    const oldDomain = new URL(canonical).origin;
+    for (const prefix of ['https://example.org/', 'https://example.org/mobile/app/', oldDomain + '/another/']) {
+        const site = renderSite({'base-url':prefix.slice(0, -1)});
+        checkLinks(site, prefix);
+        const index = site.files.get('index.html');
+        assert.ok(index.includes('rel="canonical" href="' + prefix + '"'));
+        assert.ok(index.includes(prefix + 'screens/cover.jpg'));
+        assert.ok(index.includes('>' + prefix.slice(8) + '</a>'));
+        assert.doesNotMatch(index, /download\/qr\.png|扫码打开下载页|open-qr/);
+        assert.doesNotMatch(site.files.get('download/site.js'), /showModal/);
+        assert.match(site.files.get('download/site.js'), /MicroMessenger/);
+        const family = site.files.get('family/index.html');
+        assert.ok(family.includes(prefix + 'family/media/share.jpg'));
+        assert.ok(family.includes(prefix + 'family/"'));
+    }
+});
+
+test('only a supplied PNG is used for hosted QR elements', () => {
+    const qr = path.join(root, 'docs/download/qr.png');
+    const site = renderSite({'base-url':canonical, qr});
+    checkLinks(site, canonical);
+    assert.equal(site.files.size, 43);
+    assert.deepEqual(site.files.get('download/qr.png'), fs.readFileSync(qr));
+    assert.ok(site.files.get('index.html').includes('href="' + canonical + '" class="address"'));
+    assert.match(site.files.get('download/site.js'), /showModal/);
+    assert.throws(() => renderSite({qr}), /--base-url/);
+    assert.throws(() => renderSite({'base-url':canonical, qr:path.join(root, 'docs/index.html')}), /PNG/);
+});
+
+test('malformed URLs, credentials and mismatched public version metadata fail closed', () => {
+    for (const bad of ['https://user:pass@example.org/', 'http://example.org', 'https://example.org/?a=1',
+        'https://example.org/#test', 'https://example.org/../hello', 'https://example.org/%2e%2e/',
+        'https://example.org/"><script>', 'https://example.org/one\\two']) {
+        assert.throws(() => renderSite({'base-url':bad}));
+    }
+    assert.throws(() => releaseInfo(home.replace(approved.name, 'KankanNode-1.0.0.apk')));
+    assert.throws(() => releaseInfo(home.replace(approved.hash, 'unknown')));
+    assert.throws(() => releaseInfo(home.replace('v' + approved.version + ' 文件', 'v0.0.0 文件')));
+});
+
+test('invalid release materials, reused destinations and path overlap never publish a folder', t => {
+    const temp = workspace(t);
+    const release = path.join(temp, 'community');
+    const output = path.join(temp, 'new-site');
+    fs.mkdirSync(release);
+    const run = () => exportSite({release, output});
+    assert.throws(run, /发行目录/);
+    assert.throws(() => exportSite({release, output:temp}), /已存在/);
+    assert.throws(() => exportSite({release, output:path.join(release, 'nested')}), /之外/);
+    assert.throws(() => exportSite({release, output:path.join(root, 'docs', 'nested')}), /之外/);
+    assert.throws(() => exportSite({release:root, output}), /仓库外/);
+    const redirect = path.join(temp, 'indirect');
+    fs.symlinkSync(release, redirect, process.platform === 'win32' ? 'junction' : 'dir');
+    assert.throws(() => exportSite({release, output:path.join(redirect, 'nested')}), /之外/);
+    const data = Buffer.from('unapproved');
+    fs.writeFileSync(path.join(release, approved.name), data);
+    fs.writeFileSync(path.join(release, 'CERTIFICATE-SHA256.txt'), 'f'.repeat(64));
+    fs.writeFileSync(path.join(release, 'SHA256SUMS.txt'), sha(data) + '  ' + approved.name + '\n');
+    assert.throws(run, /不一致/);
+    assert.throws(() => readRelease(release, {...approved, hash:sha(data)}), /签名/);
+    fs.writeFileSync(path.join(release, 'unrelated.txt'), 'not public');
+    assert.throws(run, /发行目录/);
+    assert.ok(!fs.existsSync(output));
+});
+
+const official = process.env.KANKAN_RELEASE_APK;
+test('exported files match the verified Community APK, digest and certificate', {skip: !official}, t => {
+    const parent = workspace(t);
+    const release = path.dirname(official);
+    const output = path.join(parent, 'copy', 'web');
+    const run = (...args) => spawnSync(process.execPath, [path.join(root, 'scripts/export-site.js'),
+        '--release', release, '--output', output, ...args], {encoding:'utf8'});
+    assert.notEqual(run('--output', output).status, 0);
+    const result = run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).files, 45);
+    assert.notEqual(run().status, 0);
+    const copied = path.join(output, 'releases', approved.version);
+    assert.deepEqual(fs.readFileSync(path.join(copied, approved.name)), fs.readFileSync(official));
+    assert.equal(sha(fs.readFileSync(path.join(copied, approved.name))), approved.hash);
+    fs.writeFileSync(path.join(copied, 'CERTIFICATE-SHA256.txt'), 'f'.repeat(64));
+    assert.throws(() => readRelease(copied, approved), /签名证书/);
+    fs.writeFileSync(path.join(copied, 'SHA256SUMS.txt'), approved.hash + '  other.apk');
+    assert.throws(() => readRelease(copied, approved), /不一致/);
+});
+
+test('Cloudflare exports have explicit APK headers and a missing page instead of SPA fallback', () => {
+    const page = renderSite({'base-url':'https://example.org/', cloudflare:true});
+    const headers = page.files.get('_headers');
+    assert.ok(headers.includes('/' + page.folder + page.release.name + '\n'));
+    assert.ok(headers.includes('Content-Disposition: attachment; filename="' + page.release.name + '"'));
+    assert.match(headers, /Content-Type: application\/vnd\.android\.package-archive/);
+    for (const pathname of ['/', '/family/', '/family/cards/', '/family/practice/']) {
+        assert.ok(headers.includes('\n' + pathname + '\n  Cache-Control: public, max-age=0, must-revalidate, no-transform'));
+    }
+    assert.match(page.files.get('404.html'), /href="\/"/);
+    assert.throws(() => renderSite({cloudflare:true}), /根目录/);
+    assert.throws(() => renderSite({cloudflare:true, 'base-url':'https://example.org/prefix/'}), /根目录/);
+    assert.equal(renderSite({}).files.has('_headers'),false);
+});

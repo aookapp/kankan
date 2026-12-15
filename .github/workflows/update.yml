@@ -1,0 +1,48 @@
+name: Update Star history
+on:
+  schedule:
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: 只预览结果，不发布
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+concurrency:
+  group: update-${{ github.ref }}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Render the public Star history
+        shell: bash
+        run: |
+          if node scripts/star-history.js "$GITHUB_REPOSITORY" "$RUNNER_TEMP/star-history" docs/stars.svg; then
+            cp "$RUNNER_TEMP/star-history/stars.svg" docs/stars.svg
+          else
+            echo "::warning::Retaining the previous Star history."
+          fi
+      - name: Summarize the chart change
+        run: git diff --stat -- docs/stars.svg
+      - name: Publish only the Star chart
+        if: github.event_name == 'schedule' || !inputs.preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs/stars.svg; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit --only -m "更新 Star 趋势图" -- docs/stars.svg
+          git push origin HEAD:main

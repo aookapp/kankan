@@ -1,18 +1,20 @@
 # Kankan TV
 
-**[Download and setup (中文)](https://aookapp.github.io/kankan/)** · [Family guide (中文)](https://aookapp.github.io/kankan/family/) · [Direct APK download](https://github.com/aookapp/kankan/releases/download/v2.1.0/KankanCommunity-2.1.0.apk) · [Release notes and checksums](https://github.com/aookapp/kankan/releases/latest) · [Player source](https://github.com/aookapp/kankan/tree/release/community) · [简体中文](README.md)
+**[Download and setup (中文)](https://kk.935999.xyz/)** · [Family guide (中文)](https://kk.935999.xyz/family/) · [Direct APK download](https://kk.935999.xyz/releases/2.1.1/KankanCommunity-2.1.1.apk) · [GitHub mirror](https://github.com/aookapp/kankan/releases/download/v2.1.1/KankanCommunity-2.1.1.apk) · [Release notes and checksums](https://github.com/aookapp/kankan/releases/latest) · [Player source](https://github.com/aookapp/kankan/tree/release/community) · [简体中文](README.md)
 
 [![Kankan TV on a phone and a TV](./docs/screens/cover.jpg)](./docs/screens.en.md)
 
 **Kankan TV is a free Android player for TVs and phones.** Add your own channels and return to the last one you watched. The Community edition starts with an empty list. The screenshots use sample channels.
 
+**Version 2.1.1 adds website links in Settings → About.** Scan the QR code on your TV or open the page on your phone. You can also visit the family edition page when your list is empty. The player is free and requires no subscription or activation fee.
+
 ## Watching on a TV
 
 Use **Up** and **Down** to change channels. Press **OK** to browse while the video stays visible. Press **Menu** to pause or return to the previous channel.
 
-**New in 2.1.0** — Keep familiar channel numbers on this device, choose a primary playlist and combine matching channels in the same group. The player starts with your saved list and keeps it if a refresh fails. **帮爸妈设置** lets you save and restore the household’s text size, tuning direction and screen fit.
+**Channel numbers stay on this device.** Pick a primary playlist and combine matching channels in the same group. The player starts with your saved list and keeps it if a refresh fails. **帮爸妈设置** lets you save and restore the household’s text size, tuning direction and screen fit.
 
-[Practice with the remote](https://aookapp.github.io/kankan/family/practice/?edition=community&icon=sun) · [Print a picture guide](https://aookapp.github.io/kankan/family/cards/?edition=community&icon=sun) (Chinese)
+[Practice with the remote](https://kk.935999.xyz/family/practice/?edition=community&icon=sun) · [Print a picture guide](https://kk.935999.xyz/family/cards/?edition=community&icon=sun) (Chinese)
 
 <p align="center">
   <a href="./docs/screens/tv-channels.png"><img src="./docs/screens/tv-channels.png" width="48%" alt="TV channel groups alongside the video"></a>
@@ -42,20 +44,13 @@ Open **My Channels** to add a stream link, subscribe to an M3U playlist or impor
 
 **[Browse the full gallery](./docs/screens.en.md)** for landscape playback, alternate streams, aspect ratio controls and all five icons.
 
-## Subscriptions
+## Bring your own channels
 
-| File | Purpose |
-| --- | --- |
-| [cn.m3u](https://example.invalid/playlist.m3u) | National channels. Availability depends on your connection. |
-| [hn.m3u](https://example.invalid/playlist.m3u) | Henan channels. Some streams require a specific carrier network. |
-| [epg.xml](https://example.invalid/guide.xml) | Shared programme guide for today and tomorrow in Beijing time. |
-| [regions.json](https://example.invalid/directory.json) | Regional and carrier directory. |
-
-Existing subscriptions keep their addresses. To subscribe, open the file and copy its Raw URL into your player. Use only sources you have permission to access.
+The public app is a free player. Add an HTTP(S) live stream, an M3U subscription or a playlist file you have permission to use. You can keep the installed player up to date from the official download page. No paid activation or membership is required.
 
 ## Build and maintain
 
 - [Player, generator and optional service](https://github.com/aookapp/kankan/tree/release/community). You can use the player without a server.
-- [Subscription maintenance](./docs/maintenance.md) · [Maintenance history](https://github.com/aookapp/kankan/tree/archive/maintenance)
+- [Website and release maintenance](./docs/maintenance.md)
 
 ![GitHub Star history](./docs/stars.svg)

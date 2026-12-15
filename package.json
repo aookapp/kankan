@@ -1,15 +1,16 @@
 {
   "name": "kankan",
   "private": true,
-  "description": "Template-based playlist and XMLTV processing",
-  "engines": { "node": ">=22" },
+  "description": "Kankan TV public download site, family guide and Star history",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "validate": "node scripts/validate.js",
-    "update": "node scripts/update.js"
+    "site": "node scripts/export-site.js",
+    "stars": "node scripts/star-history.js"
   },
-  "dependencies": {
-    "opencc-js": "1.4.2",
+  "devDependencies": {
     "saxes": "6.0.0"
   }
 }

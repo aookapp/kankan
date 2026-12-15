@@ -63,3 +63,17 @@ test('every in-page link, control and local asset resolves under the project pat
     }
     new Script(fs.readFileSync(path.join(docs, 'download', 'site.js'), 'utf8'));
 });
+
+test('both language guides keep the primary download on the website and match the fallback APK', () => {
+    const apk = page.match(/id="apk" href="([^"]+)"/)[1];
+    const [,version,filename] = apk.match(/download\/v([\d.]+)\/([^/]+)$/);
+    for (const name of ['README.md','README.en.md']) {
+        const md = readme(name);
+        const official = md.match(/\]\((https:\/\/[^()\s]+\/releases\/[\d.]+\/[^()\s]+\.apk)\)/g);
+        assert.equal(official?.length, 1, name);
+        const home = new URL(md.match(/\]\((https:\/\/[^/()\s]+\/)\)/)[1]);
+        assert.equal(official[0], '](' + new URL('releases/' + version + '/' + filename, home).href + ')');
+    }
+    assert.match(page, /请不要付款/);
+    assert.match(page, /无需会员或激活码/);
+});

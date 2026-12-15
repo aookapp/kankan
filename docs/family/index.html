@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#fffaf3">
   <meta name="referrer" content="no-referrer">
   <title>看看电视 · 打开电视，就能看电视</title>
-  <meta name="description" content="给家里长辈做的免费电视播放器。跟着图和声音学换台，打印一张遥控器看图卡。家人可下载看看TV 通用版，自行添加频道。">
+  <meta name="description" content="给爸妈做的免费电视播放器。看看电视公益版内置全国和地方线路，支持大字选台、开机播放和断线重试。看看TV 通用版需自行添加频道。">
   <link rel="canonical" href="https://aookapp.github.io/kankan/family/">
   <meta property="og:title" content="看看电视 · 打开电视，就能看电视">
-  <meta property="og:description" content="陪爸妈练习遥控器，给他们留一张看图卡。个人自费维护，无需会员。">
+  <meta property="og:description" content="给爸妈做的免费电视播放器。公益版内置全国和地方线路，还能陪家人看图练换台。个人自费维护，无需会员。">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:url" content="https://aookapp.github.io/kankan/family/">
@@ -25,6 +25,7 @@
   <header class="mast wrap">
     <a class="identity" href="./" aria-label="看看电视首页"><img src="media/tv-wink.png" width="44" height="44" alt="">看看电视</a>
     <nav aria-label="家庭帮助">
+      <a href="#family-download">公益版</a>
       <a href="practice/">遥控器跟练</a>
       <a href="cards/">打印看图卡</a>
       <a href="#install">帮家人安装</a>
@@ -43,7 +44,7 @@
         <div class="intro">
           <p class="purpose"><span aria-hidden="true"></span>个人自费维护 · 免费使用 · 无需会员</p>
           <h1 id="welcome">打开电视，<br>就能看电视<span>。</span></h1>
-          <p class="lede">给爸妈做的免费播放器。家人设好频道，往后拿起遥控器就能换台。</p>
+          <p class="lede">给爸妈做的免费电视播放器。公益版内置全国和地方线路，拿起遥控器就能选台。</p>
           <div class="actions">
             <a class="button primary" href="practice/">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="4"/><circle cx="12" cy="9" r="2.8"/><path d="M10 15h4m-4 3h4"/></svg>跟着练换台
@@ -52,6 +53,56 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11.2h2"/></svg>打印看图卡
             </a>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="edition wrap" aria-labelledby="family-title">
+      <div class="edition-copy">
+        <p class="label edition-name"><img src="media/tv-wink.png" alt="" width="38" height="38">看看电视 · 公益版</p>
+        <h2 id="family-title">线路提前配好，<br>爸妈只管换台</h2>
+        <p class="tip">开启自动识别后，按所在省份和宽带运营商选择本地线路。也能手选地区，省得爸妈拿着遥控器输长网址。</p>
+        <div id="family-download">
+          <div id="family-closed">
+            <button class="button locked" type="button" disabled aria-label="橙色「看看电视」暂未开放下载">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>暂未开放下载
+            </button>
+            <p class="caption">公益版免费，无需购买或找人激活。</p>
+          </div>
+          <div id="family-open" hidden>
+            <a class="button primary" id="family-apk">下载看看电视公益版</a>
+          </div>
+        </div>
+        <a class="compare" href="#install"><img width="24" height="24" src="media/tv-sun.png" alt="">有自己的频道？下载黄色「看看TV」通用版</a>
+      </div>
+      <figure class="network">
+        <img src="media/list.webp" alt="电视上打开选台列表，右边的水乡节目继续播放" width="960" height="540" loading="lazy">
+        <figcaption>
+          <div class="numbers">
+            <span><b>25</b>个省级地区</span>
+            <span><b>43</b>组本地线路配置</span>
+          </div>
+          <p>按当前目录中的地区和运营商组合统计，涉及移动、联通、电信。各地支持的运营商不同，能否播放取决于家里的宽带。</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="continuity" aria-label="从打开电视到持续播放">
+      <div class="wrap moments">
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><rect x="3" y="5" width="26" height="19" rx="4"/><path d="M11 28h10M14 10l7 4.5-7 4.5Z"/></svg>
+          <h2>接着看上次的台</h2>
+          <p>先用本机保存的频道列表开播，后台更新不打断节目，换台时再用新列表。电视支持时，还能开启「开机自动播放」。</p>
+        </div>
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M3 18h5l4-10 6 17 4-11 2 4h5M5 6h3M24 26h3"/></svg>
+          <h2>换台少等一会儿</h2>
+          <p>同一个台有多条线路时，优先选家里这台电视上最近播放流畅、出画快的那条。也能手动切换，逐条比较。</p>
+        </div>
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M27 12a12 12 0 0 0-21-4l-2 3m0-7v7h7m-6 9a12 12 0 0 0 21 4l2-3m0 7v-7h-7"/></svg>
+          <h2>断线了，先重连原台</h2>
+          <p>网络不稳、直播中断时，先自动重试，再试同台备用线路。出现自动换台倒计时，按返回就能留在本台。</p>
         </div>
       </div>
     </section>
@@ -86,19 +137,46 @@
       </figure>
     </section>
 
+    <section class="comfort" aria-labelledby="comfort-title">
+      <div class="wrap habits">
+        <figure>
+          <img src="media/large.webp" alt="长辈模式下，选台列表的台号和台名放大，当前选择用亮色标出" loading="lazy" width="960" height="540">
+          <figcaption>长辈模式下，台号和台名都放大，留出更长的操作时间。</figcaption>
+        </figure>
+        <div>
+          <p class="label">给家人留着的细节</p>
+          <h2 id="comfort-title">照着老习惯看电视</h2>
+          <dl>
+            <div><dt>字看得清，按键用得顺</dt>
+              <dd>开启「长辈模式」放大台号和按键。默认上键加台、下键减台，也能按家里的习惯调换。</dd>
+            </div>
+            <div><dt>记住台号，少翻几页</dt>
+              <dd>调换列表顺序或屏蔽别的台，原来的台号仍保留。把喜欢的台加入收藏，开启「仅看收藏」，上下键就在这些台之间切换。</dd>
+            </div>
+            <div><dt>画面合适，音量更平稳</dt>
+              <dd>选「原比例」看完整画面，或选「占满」裁边铺满屏幕。「音量均衡」能减小换台时的音量差，音频直通时不生效。</dd>
+            </div>
+            <div><dt>调乱了，也能改回来</dt>
+              <dd>在「帮爸妈设置」里记住字号、换台方向和画面比例。恢复前先看哪些会变，频道、收藏和订阅都保留。</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
     <section id="install" aria-labelledby="guide">
       <div class="wrap setup">
         <div class="install-copy">
-          <p class="label">留给帮忙安装的家人</p>
-          <h2 id="guide">先替他们把频道设好</h2>
-          <p class="tip">目前公开下载的是黄色图标的「看看TV」通用版。它不含频道，需自行添加有权使用的播放地址或 M3U 列表。橙色「看看电视」暂未开放下载。</p>
+          <p class="label">黄色双眼 · 看看TV 通用版</p>
+          <h2 id="guide">用自己的频道，帮家人装好电视</h2>
+          <p class="tip">通用版不内置频道，需自行添加有权使用的直播链接或 M3U 列表。用手机扫码就能把地址发给电视，日常看电视只用遥控器。</p>
           <a class="button dark" href="../"><img src="media/tv-sun.png" width="30" height="30" alt="">下载看看TV 通用版</a>
           <p class="caption">适用于支持安装 APK 的 Android 6.0 及以上电视、盒子和手机。</p>
         </div>
         <ol>
-          <li><strong>给电视装上播放器</strong><p>按电视厂商的说明安装 APK。打开后，先选「用手机添加」。</p></li>
+          <li><strong>给电视装上播放器</strong><p>按电视厂商的说明安装 APK。首次打开完成设置后，在空频道页选「用手机添加」。</p></li>
           <li><strong>用手机把频道发到电视</strong><p>手机和电视连到同一家庭网络。扫电视上的临时二维码，发送频道，在电视上核对并保存。</p></li>
-          <li><strong>调成他们习惯的样子</strong><p>在 2.1.0 的「设置」里选「帮爸妈设置」，调整长辈模式、换台方向和画面比例，保存后再陪他们试一次。</p></li>
+          <li><strong>调成他们习惯的样子</strong><p>在「设置」里选「帮爸妈设置」，调整长辈模式、换台方向和画面比例，保存后再陪他们试一次。</p></li>
         </ol>
       </div>
     </section>
@@ -112,6 +190,9 @@
         <details><summary>爸妈不识字，怎么记住是哪个应用？</summary>
           <p>先把应用放到桌面容易找到的地方。去<a href="cards/">看图卡</a>里选好家里的应用名称和图标，打印后放在遥控器旁。不方便读字，可以在<a href="practice/">跟练页</a>点语音提示。没有本机普通话语音时，照着图中粗框练即可。</p>
         </details>
+        <details><summary>开机就能播放吗？</summary>
+          <p>在电视上打开播放器，进入「设置」，开启「开机自动播放」。电视系统允许时，完整开机后会尝试恢复上次可用的频道。待机唤醒不会触发自启。有些电视还要在系统设置中允许自动启动。</p>
+        </details>
         <details><summary>列表打不开，或添加后还是没台怎么办？</summary>
           <p>通用版首次安装是空的。打开「设置」里的「我的频道」，先核对有没有添加成功。有些频道只在指定地区或网络下能看，建议在家里的网络上试播。不要在局域网配对页发送带密码或密钥的链接。</p>
         </details>
@@ -119,13 +200,13 @@
           <p>可以。在「设置」的「我的频道」里打开一份订阅，选「设为主列表」。有本地导入文件时，默认优先用它。同组同名的频道可以互为备用，其他台仍保留。更新失败会先沿用上次保存的列表。</p>
         </details>
         <details><summary>更新列表后，熟悉的台号会变吗？</summary>
-          <p>通用版从 2.1.0 起在本机记住台号。第一次升级时请核对常看的台号。只是调整列表顺序或隐藏其他台，常看的台号会保留。频道更名、重新分组或清除应用数据后，台号可能变化。不同设备的自选频道也可能不同。</p>
+          <p>从 2.1.0 起，播放器会在本机记住台号。第一次升级时请核对常看的台号。只是调整列表顺序或隐藏其他台，常看的台号会保留。频道更名、重新分组或清除应用数据后，台号可能变化。不同设备的自选频道也可能不同。</p>
         </details>
         <details><summary>不小心把画面调乱了，怎么恢复？</summary>
-          <p>在 2.1.0 打开「设置」里的「帮爸妈设置」。如果已保存家里的设置，可以先看哪些会变，再确认恢复。没有保存过，也可以恢复默认显示和换台习惯。不会删除频道或收藏。</p>
+          <p>打开「设置」里的「帮爸妈设置」。如果已保存家里的设置，可以先看哪些会变，再确认恢复。没有保存过，也可以恢复默认显示和换台习惯。不会删除频道或收藏。</p>
         </details>
         <details><summary>有人说要付费激活，是真的吗？</summary>
-          <p>播放器由个人自费维护，免费使用，没有会员、激活费或付费解锁。请从<a href="../">官方通用版下载页</a>获取安装包并核对文件摘要。频道由你自行准备，内容服务和上网费用另计。</p>
+          <p>播放器由个人自费维护，免费使用，没有会员、激活费或付费解锁。使用通用版时，请从<a href="../">官方通用版下载页</a>获取安装包并核对文件摘要。内容服务和上网费用另计。</p>
         </details>
       </div>
     </section>

@@ -24,9 +24,10 @@
         <img width="46" height="46" src="icon.png" alt="">看看TV
       </a>
       <nav aria-label="页内导航">
+        <a class="feature-link" href="#features">功能亮点</a>
         <a href="#guide">安装指南</a>
         <a class="common" href="#faq">常见问题</a>
-        <a class="family" href="family/">公益站</a>
+        <a class="family" href="family/"><img src="family/media/tv-wink.png" width="30" height="30" alt="">公益版</a>
         <a class="code" href="https://github.com/aookapp/kankan/tree/release/community" aria-label="GitHub 项目源码">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.59.11.8-.25.8-.56v-2.18c-3.26.71-3.94-1.38-3.94-1.38-.53-1.35-1.3-1.71-1.3-1.71-1.06-.73.08-.72.08-.72 1.18.08 1.8 1.21 1.8 1.21 1.04 1.8 2.75 1.28 3.42.98.11-.76.41-1.28.74-1.57-2.6-.29-5.33-1.3-5.33-5.78a4.5 4.5 0 0 1 1.2-3.14c-.12-.3-.52-1.49.11-3.1 0 0 .99-.31 3.22 1.2a11.18 11.18 0 0 1 5.86 0c2.24-1.51 3.22-1.2 3.22-1.2.64 1.61.24 2.8.12 3.1a4.5 4.5 0 0 1 1.2 3.14c0 4.5-2.74 5.48-5.35 5.77.42.36.79 1.08.79 2.18v3.2c0 .31.21.68.81.56A11.7 11.7 0 0 0 12 .6Z"/></svg>
           <span>GitHub</span>
@@ -41,7 +42,7 @@
           <h1 id="intro">看电视，<br>就这么简单。</h1>
           <p>免费开源，安卓电视和手机通用。<br>通用版不内置频道，需自行添加。</p>
           <div class="actions">
-            <a class="primary" id="apk" href="https://github.com/aookapp/kankan/releases/download/v2.1.0/KankanCommunity-2.1.0.apk">
+            <a class="primary" id="apk" href="https://github.com/aookapp/kankan/releases/download/v2.1.1/KankanCommunity-2.1.1.apk">
               <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m17.9 7.95 1.95-3.37a.5.5 0 0 0-.87-.5L17 7.53a12.6 12.6 0 0 0-10 0L5.02 4.08a.5.5 0 0 0-.87.5L6.1 7.95A10.9 10.9 0 0 0 .4 17.6h23.2a10.9 10.9 0 0 0-5.7-9.65M6.7 14a.99.99 0 1 1 0-1.98A.99.99 0 0 1 6.7 14m10.6 0a.99.99 0 1 1 0-1.98.99.99 0 0 1 0 1.98" fill-rule="evenodd"/></svg>
               下载安卓版 APK
             </a>
@@ -50,8 +51,13 @@
               手机扫码
             </a>
           </div>
-          <div class="release"><a href="https://github.com/aookapp/kankan/releases/latest">v2.1.0</a><span>9.5 MiB</span><span>Android 6.0 及以上</span></div>
+          <div class="release"><a href="https://github.com/aookapp/kankan/releases/latest">v2.1.1</a><span>9.5 MiB</span><span>Android 6.0 及以上</span></div>
           <p id="wechat" hidden>如果微信里无法下载，请从右上角菜单选择「在浏览器中打开」。</p>
+          <a href="family/" class="family-invite">
+            <img src="family/media/tv-wink.png" width="32" height="32" alt="">
+            <span>给家人用？<strong>了解橙色公益版</strong></span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+          </a>
         </div>
         <figure class="devices" aria-label="看看TV 在电视和手机上的效果">
           <div class="tv">
@@ -61,6 +67,87 @@
           <div class="phone"><img src="screens/phone-playing.png" width="360" height="800" alt="手机竖屏播放和换台按钮"></div>
           <figcaption>节目画面仅供演示</figcaption>
         </figure>
+      </div>
+    </section>
+    <section id="features" class="features" aria-labelledby="lineup-title">
+      <div class="wrap feature-row">
+        <div class="feature-copy">
+          <p class="eyebrow">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 6h16M4 12h8M4 18h8"/><path d="m16 11 5 3.5-5 3.5z"/></svg>
+            我的频道
+          </p>
+          <h2 id="lineup-title">换个顺序，不换台号</h2>
+          <p>台号保存在本机。只要台名和分组没变，调整列表顺序、换播放地址或隐藏别的台，都不用重记台号。</p>
+          <dl class="benefits">
+            <dt>多份订阅，选一份主列表</dt>
+            <dd>在「我的频道」打开一份 M3U 订阅，点「设为主列表」。同组同名的频道可以共用备用线路，其他列表独有的台也会保留。</dd>
+            <dt>按分组找台，常看的放进收藏</dt>
+            <dd>保留订阅里的原有分组。不同组的同名台分开显示，长按遥控器确认键可收藏选中的频道。</dd>
+            <dt>先接着看，后台再更新</dt>
+            <dd>打开时先用已保存的列表，刷新订阅不打断正在看的节目。更新失败，仍可用上次的列表。</dd>
+          </dl>
+        </div>
+        <figure class="feature-screen">
+          <div class="tv">
+            <img loading="lazy" src="family/media/list.webp" width="960" height="540" alt="电视选台示例，列表里第 4 台是江南漫游，右侧继续播放水乡夜景">
+            <i></i>
+          </div>
+          <figcaption>记住第 4 台，下次输入 4 就能找到它。频道与画面为演示。</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="parents" aria-labelledby="parents-title">
+      <div class="wrap feature-row">
+        <div class="feature-copy">
+          <p class="eyebrow">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 21 3.7 12.6a5.6 5.6 0 0 1 8-7.9l.3.4.3-.4a5.6 5.6 0 0 1 8 7.9Z"/></svg>
+            帮爸妈设置
+          </p>
+          <h2 id="parents-title">坐在沙发上，也能看清台号</h2>
+          <p>打开「长辈模式」，放大台号和按键，留出更长的操作时间。上键加台还是减台，照家里的习惯来。</p>
+          <p>在「设置」里选「帮爸妈设置」，调好换台方向和画面比例，点「记住现在的设置」。以后不小心调乱了，先预览，再恢复。</p>
+          <div class="practice-links">
+            <a href="family/practice/?edition=community&amp;icon=sun">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="5"/><circle cx="12" cy="9" r="3"/><path d="M10 16h4"/></svg>
+              跟着练换台
+            </a>
+            <a href="family/cards/?edition=community&amp;icon=sun">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 8V3h12v5M5 18H3V8h18v10h-2M7 14h10v7H7zM17 11h1"/></svg>
+              打印遥控器看图卡
+            </a>
+          </div>
+        </div>
+        <figure class="feature-screen">
+          <div class="tv">
+            <img loading="lazy" src="family/media/large.webp" width="960" height="540" alt="长辈模式下，电视选台列表以大字突出第 3 台和频道名">
+            <i></i>
+          </div>
+          <figcaption class="remote-keys">
+            <span><kbd>↑</kbd><kbd>↓</kbd> 换台</span>
+            <span><kbd>确认</kbd> 选台</span>
+            <span><kbd>返回</kbd> 收起</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="wrap comfort" aria-labelledby="comfort-title">
+      <h2 id="comfort-title">画面、声音和字幕，按需调整</h2>
+      <div class="comfort-list">
+        <div>
+          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="7" width="34" height="26" rx="5"/><path d="M10 18v-4h5m10 12h5v-4M10 14l6 6m8 0 6 6"/></svg>
+          <h3>画面比例</h3>
+          <p>想看完整画面，选「原比例」。想铺满屏幕，选「占满」，画面边缘会裁掉一些。</p>
+        </div>
+        <div>
+          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 16h6l9-8v24l-9-8H4zM25 14a9 9 0 0 1 0 12m5-17a15 15 0 0 1 0 22"/></svg>
+          <h3>音量均衡</h3>
+          <p>对支持的音频，播放器会尽量减小换台时忽大忽小的音量差，不改变系统音量。</p>
+        </div>
+        <div>
+          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="7" width="34" height="26" rx="5"/><path d="M9 20h5m5 0h12M9 26h13m5 0h4"/></svg>
+          <h3>字幕切换</h3>
+          <p>节目提供独立字幕时，可以打开、关闭或选择语言。画面里自带的文字会保留。</p>
+        </div>
       </div>
     </section>
     <section class="wrap guide" id="guide" aria-labelledby="start">
@@ -120,9 +207,12 @@
           <details><summary>手机扫码后连不上电视？</summary>
             <p>网页上的码用于打开下载页。添加频道要扫电视应用里「用手机添加」显示的临时码。请使用同一可信的家庭网络。配对码有效期为 5 分钟，过期后重新打开即可。请勿通过局域网配对页发送含账号或密钥的链接。</p>
           </details>
-          <details><summary>如何更新或核对安装包？</summary>
+          <details><summary>有人要收激活费，怎么办？</summary>
+          <p>请不要付款。看看TV 和看看电视都免费，无需会员或激活码。在 2.1.1 的「设置 → 关于看看TV」里可以访问官网。电视显示二维码，手机可以直接打开网页。</p>
+        </details>
+        <details><summary>如何更新或核对安装包？</summary>
             <p>从<a href="https://github.com/aookapp/kankan/releases/latest">GitHub 发布页</a>获取最新的通用版，使用相同签名的新版覆盖安装。播放器免费使用，不需要购买会员或激活码。请核对本页文件摘要和发布页的签名证书指纹。</p>
-            <p class="hash">v2.1.0 文件 SHA-256<code>36be834eecde39a4eab52a22a9be6cbb2c13982e2e684d3e1f1e77189069eaf8</code></p>
+            <p class="hash">v2.1.1 文件 SHA-256<code>1c7af1c2d47c2f2b9d61e30b8a3b267dc5078187aa00c46b16683e9f769c35f4</code></p>
           </details>
         </div>
       </div>

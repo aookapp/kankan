@@ -36,6 +36,22 @@ nav { font-weight: 620 }
 nav a, footer a { padding-block: .65rem }
 .code { gap: .45rem; letter-spacing: -.02em }
 nav a:hover, footer a:not(.wordmark):hover, .release a, .help p a, .address { text-decoration: underline }
+nav .family, .family-invite, .eyebrow, .practice-links, .practice-links a, .remote-keys, .remote-keys span {
+  display: flex; align-items: center;
+}
+nav .family {
+  padding: .45rem .94rem .45rem .5rem; gap: .48rem; min-height: 2.88rem;
+  color: #782904; background: #fff1e6; border: 1px solid #ffbf92; border-radius: 1rem;
+  font-weight: 750; white-space: nowrap;
+}
+nav .family:hover { background: #ffe4cf; text-decoration: none }
+nav .family img, .family-invite img, .family-invite svg { flex-shrink: 0 }
+.family-invite {
+  width: fit-content; max-width: 100%; margin-top: 1.45rem; padding-block: .48rem;
+  gap: .62rem; font-size: 1.03rem; line-height: 1.5; color: #422417; font-weight: 530;
+}
+.family-invite strong { font-weight: 770 }
+.family-invite:hover strong { text-decoration: underline; text-underline-offset: .22em }
 .hero {
   position: relative; isolation: isolate; overflow: hidden; overflow: clip;
   background: radial-gradient(ellipse at 70% 47%, #ffe689, transparent 57%), linear-gradient(110deg, #ffdf5b, #ffd337 72%, #ffcb24);
@@ -46,7 +62,7 @@ nav a:hover, footer a:not(.wordmark):hover, .release a, .help p a, .address { te
 }
 .stage {
   display: grid; grid-template-columns: 41fr 59fr; align-items: center; gap: 1.5%;
-  padding-block: clamp(4.5rem, 7.6vw, 7rem) clamp(5.5rem, 8.9vw, 8.5rem);
+  padding-block: clamp(3.5rem, 5.2vw, 5.6rem) clamp(4rem, 6vw, 6rem);
 }
 .pitch { min-width: 0 }
 h1 { font-size: clamp(3rem, 5.2vw, 4.72rem); line-height: 1.17; font-weight: 860; letter-spacing: -.045em; margin-left: -.045em }
@@ -83,6 +99,49 @@ h1 { font-size: clamp(3rem, 5.2vw, 4.72rem); line-height: 1.17; font-weight: 860
 }
 .phone img { width: 100%; border-radius: 12% / 5.4%; aspect-ratio: 9/20 }
 .devices figcaption { position: absolute; bottom: -11%; left: 0; width: 94%; text-align: center; font-size: .82rem; color: #52401d }
+.feature-row, .comfort { padding-block: clamp(3.75rem, 6.5vw, 6rem) }
+.feature-row {
+  display: grid; grid-template-columns: minmax(0, 39fr) minmax(0, 55fr);
+  gap: 6%; align-items: center;
+}
+.feature-copy h2, .comfort h2 { text-wrap: balance }
+.eyebrow { gap: .55rem; margin-bottom: 1rem; font-weight: 730; color: var(--focus); font-size: 1.06rem }
+.eyebrow svg, .comfort-list svg, .practice-links svg {
+  fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0;
+}
+.feature-copy > p:not(.eyebrow), .benefits dd, .comfort-list p {
+  margin-top: 1.05rem; line-height: 1.82; font-size: 1.045rem; color: var(--muted); text-wrap: pretty;
+}
+.benefits { margin: 1.75rem 0 0 }
+.benefits dt { font-size: 1.15rem; font-weight: 730; line-height: 1.52 }
+.benefits dd { margin: .32rem 0 0 }
+.benefits dd + dt { margin-top: 1.2rem }
+.feature-screen { min-width: 0; width: 100% }
+.feature-screen .tv { width: 100%; box-shadow: 0 .85rem 2rem -.85rem #101d3a45 }
+.feature-screen figcaption { margin-top: 8.5%; line-height: 1.6; font-size: .94rem; text-align: center; color: var(--muted) }
+.parents {
+  background: radial-gradient(ellipse 71% 120% at 18% 47%, #23386f, transparent 84%), var(--ink);
+  color: #fff;
+}
+.parents .feature-row { grid-template-columns: minmax(0, 55fr) minmax(0, 39fr) }
+.parents .feature-screen { grid-row: 1; grid-column: 1 }
+.parents .feature-screen .tv { border-color: #556281; box-shadow: 0 1.5rem 2.4rem -.9rem #050b20b3 }
+.parents .feature-copy > p:not(.eyebrow), .parents figcaption { color: #e1e8fb }
+.parents .eyebrow { color: var(--gold) }
+.remote-keys { flex-wrap: wrap; justify-content: center; gap: .7rem clamp(.9rem, 2.1vw, 1.75rem) }
+.remote-keys span { gap: .38rem }
+.remote-keys kbd {
+  display: inline-grid; place-items: center; color: white; min-width: 2rem; height: 2rem; padding-inline: .5rem;
+  border-radius: .55rem; border: 1px solid #8da0cf; border-bottom-width: 3px; background: #223669; font: inherit; font-weight: 700;
+}
+.practice-links { flex-wrap: wrap; gap: .3rem 1.35rem; margin-top: 1.4rem }
+.practice-links a { color: var(--gold); min-height: 2.8rem; gap: .48rem; font-weight: 700 }
+.practice-links a:hover { text-decoration: underline }
+.practice-links a:focus-visible { outline-color: var(--gold) }
+.comfort { border-bottom: 1px solid var(--hairline) }
+.comfort-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4.5%; margin-top: 2.45rem }
+.comfort-list svg { margin-bottom: 1.05rem; stroke-width: 2.5; color: var(--focus) }
+.comfort-list p { margin-top: .5rem }
 .guide, .help { padding-block: clamp(3.5rem, 5.5vw, 5.3rem) }
 h2 { font-size: clamp(1.9rem, 3.05vw, 2.65rem); font-weight: 820; line-height: 1.28; letter-spacing: -.045em }
 .switch { gap: .2rem; background: #eef1f6; border-radius: .95rem; padding: .3rem }
@@ -148,6 +207,17 @@ dialog p { margin: 1rem 0 .4rem; font-size: 1rem }
   .actions, .release { justify-content: center }
   .actions { margin-top: 1.5rem }
   .release { margin-top: .85rem }
+  .family-invite { margin: 1rem auto 0 }
+  nav .common { display: none }
+  .feature-row, .parents .feature-row { grid-template-columns: minmax(0, 1fr); gap: 2rem }
+  .feature-screen { max-width: 38rem; justify-self: center }
+  .parents .feature-screen { grid-row: auto; grid-column: auto }
+  .feature-copy { max-width: 38rem; justify-self: center }
+  .feature-screen figcaption { margin-top: max(2rem, 8.5%) }
+  .comfort-list { gap: 2rem; grid-template-columns: 1fr }
+  .comfort-list > div { display: grid; grid-template-columns: 2.5rem 1fr; column-gap: 1rem }
+  .comfort-list svg { grid-row: span 2; width: 2.25rem; height: 2.25rem; margin: 0 }
+  .comfort-list p { grid-column: 2 }
   .devices { width: 90%; max-width: 37rem; transform: none }
   .devices figcaption { bottom: -14%; width: 100% }
   .manual, .help { grid-template-columns: minmax(0, 1fr); gap: 2.4rem }
@@ -160,8 +230,11 @@ dialog p { margin: 1rem 0 .4rem; font-size: 1rem }
   .wordmark { font-size: 1.24rem; gap: .46rem }
   .wordmark img { width: 2.15rem }
   nav { gap: .95rem; font-size: .9rem }
-  nav .code span { display: none }
-  .stage { padding-block: 2.55rem 4rem; gap: 2.25rem }
+  nav .code span, nav .feature-link { display: none }
+  nav .family { min-height: 2.75rem; border-radius: .85rem; padding: .35rem .66rem .35rem .4rem; gap: .36rem }
+  nav .family img, .family-invite img { width: 1.72rem }
+  .family-invite { font-size: .99rem; gap: .47rem; margin-top: .8rem }
+  .stage { padding-block: 2.3rem 4rem; gap: 1.6rem }
   h1 br { display: initial }
   h1 { font-size: clamp(2.4rem,11.6vw,3.15rem); line-height: 1.14 }
   .pitch > p { font-size: 1rem; line-height: 1.75; margin-top: 1rem; text-wrap: pretty }
@@ -173,7 +246,18 @@ dialog p { margin: 1rem 0 .4rem; font-size: 1rem }
   .devices figcaption { bottom: -17%; font-size: .79rem }
   .tv { border-radius: .33rem; border-width: 1px }
   .phone { border-width: 1px }
-  .guide, .help { padding-block: 2.65rem }
+  .guide, .help, .feature-row, .comfort { padding-block: 2.65rem }
+  .feature-copy h2, .comfort h2 { font-size: clamp(1.6rem, 6.8vw, 1.98rem) }
+  .feature-copy > p:not(.eyebrow), .benefits dd, .comfort-list p { font-size: 1rem; line-height: 1.75 }
+  .benefits dt { font-size: 1.09rem }
+  .feature-screen figcaption { font-size: .89rem }
+  .remote-keys { gap: .65rem .85rem }
+  .remote-keys kbd { padding-inline: .34rem; min-width: 1.6rem; height: 1.8rem; border-radius: .4rem }
+  .remote-keys span { gap: .26rem }
+  .practice-links { margin-top: .85rem; column-gap: 1.1rem }
+  .comfort-list { margin-top: 1.75rem; gap: 1.55rem }
+  .comfort-list > div { grid-template-columns: 1.95rem 1fr; column-gap: .75rem }
+  .comfort-list svg { width: 1.85rem; height: 1.85rem }
   .section-title { display: block }
   .switch { margin-top: 1.42rem; width: 100% }
   .switch button { flex: 1; justify-content: center; padding-inline: .1rem }
@@ -193,21 +277,59 @@ dialog p { margin: 1rem 0 .4rem; font-size: 1rem }
   .wrap { width: 91% }
   .wordmark { font-size: 1.09rem }
   nav { gap: .8rem; font-size: .88rem }
+  nav .code { display: none }
   .primary, .scan { padding-inline: .75rem; font-size: .95rem }
   .stage { padding-block: 2rem 3.7rem }
   .release { font-size: .84rem }
   .devices figcaption { bottom: -19% }
 }
 @media (max-width: 21rem) {
-  nav .code { display: none }
+  nav { gap: .56rem }
+  .family-invite { font-size: .92rem; gap: .38rem }
   h1 { font-size: 2.15rem }
   .primary, .scan { padding-inline: .68rem }
   .primary svg { display: none }
   .release span::before { margin-inline: .4rem }
 }
-nav .family { color: inherit; font-weight: 700 }
 .manual p a, .help p a { color: var(--ink); text-decoration: underline; text-underline-offset: .18em }
-@media (max-width: 38rem) { nav .common { display: none } }
+@media (max-width: 18rem) {
+  header .bar { flex-wrap: wrap; padding-block: .5rem; gap: .3rem }
+  nav { flex-wrap: wrap }
+  .actions { flex-direction: column }
+  .switch { flex-wrap: wrap }
+}
+@media (min-width: 33.5rem) and (max-width: 64rem) and (max-height: 32rem) and (orientation: landscape) {
+  header .bar { min-height: 3.75rem }
+  .wordmark img { width: 2rem }
+  .wordmark { font-size: 1.18rem; gap: .42rem }
+  nav { font-size: .92rem; gap: 1rem }
+  nav .common, nav .code span { display: none }
+  .wrap { width: 93% }
+  .stage { display: grid; grid-template-columns: minmax(0, 47fr) minmax(0, 51fr); gap: 2%; padding-block: 1.8rem 2.55rem }
+  .pitch { text-align: left }
+  .pitch h1 { font-size: clamp(1.9rem, 4.45vw, 2.82rem); line-height: 1.13 }
+  .pitch h1 br { display: initial }
+  .pitch > p { font-size: .94rem; margin: .8rem 0 0; line-height: 1.55 }
+  .actions { gap: .55rem; margin-top: .9rem; justify-content: flex-start }
+  .primary, .scan { font-size: .91rem; gap: .34rem; border-radius: .8rem; min-height: 2.85rem; padding: .55rem .75rem }
+  .actions svg { width: 1.1rem }
+  .release { margin-top: .55rem; justify-content: flex-start; font-size: .8rem }
+  .release span::before { margin-inline: .42rem }
+  .family-invite { margin: .5rem 0 0; font-size: .9rem; gap: .4rem }
+  .family-invite img { width: 1.6rem }
+  .devices { width: 100% }
+  .devices figcaption { font-size: .78rem; bottom: -16% }
+}
+@media (min-width: 33.5rem) and (max-width: 40rem) and (max-height: 32rem) and (orientation: landscape) {
+  .actions svg { display: none }
+  .primary, .scan { padding-inline: .64rem }
+}
+@media (min-width: 33.5rem) and (max-width: 64rem) and (max-height: 24rem) and (orientation: landscape) {
+  .hero .stage { padding-block: .8rem 1.4rem }
+  .pitch > p { margin-top: .55rem }
+  .pitch .actions { margin-top: .65rem }
+  .pitch .family-invite { margin-top: .35rem }
+}
 @media (forced-colors: active) {
   .switch button[aria-pressed="true"], .primary, .save { outline: 2px solid currentColor }
 }

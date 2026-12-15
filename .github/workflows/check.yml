@@ -1,0 +1,49 @@
+name: Check Kankan
+on:
+  pull_request:
+  push:
+    paths:
+      - 'scripts/**'
+      - 'docs/**'
+      - 'README*.md'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/**'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts
+      - run: npm test
+  preview:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - name: Preview the public pages without publishing
+        shell: bash
+        run: |
+          node <<'NODE'
+          const {renderSite} = require('./scripts/export-site');
+          const site = renderSite({'base-url':'https://kk.935999.xyz/', cloudflare:true});
+          console.log('Community', site.release.version, 'files', site.files.size);
+          NODE
