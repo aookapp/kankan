@@ -2,7 +2,36 @@
 
 [中文](README.md) · [Android](android/README.md) · [Component notices](android/PLAYER.md) · [Licensing](LICENSING.md)
 
-This repository contains an Android player for phones and TVs, a playlist and XMLTV generator, and an optional service for network measurements. The Community build has no bundled channels or reporting service. Use My Channels in Settings or the list-plus button in the channel list to add an authorized public HTTP(S) stream, subscribe to an M3U URL, or import a local M3U file. Personal links stay on the device and are excluded from health checks and reports.
+[![Kankan TV on a phone and a TV](./docs/screens/cover.jpg)](./docs/screens.en.md)
+
+**Kankan TV is a free Android player for phones and TVs.** Add your own channels and return to the last one you watched. The Community edition starts with an empty list. The screenshots use sample channels.
+
+## On a TV
+
+Press **OK** to browse while the video stays on screen. **Up** and **Down** change channels. Large controls make channel numbers easier to read from the sofa. If your remote has no number keys, use the on-screen keypad.
+
+<p align="center">
+  <a href="./docs/screens/tv-large.png"><img src="./docs/screens/tv-large.png" width="48%" alt="Large channel numbers and a high-contrast selection in senior mode"></a>
+  <a href="./docs/screens/tv-digits.png"><img src="./docs/screens/tv-digits.png" width="48%" alt="On-screen keypad with a preview of channel 12"></a>
+</p>
+
+## On a phone
+
+Open **My Channels** to add a stream link, subscribe to an M3U playlist or import a file. Swipe up or down to change channels. Tap the heart to keep favorites together.
+
+<p align="center">
+  <a href="./docs/screens/phone-add.png"><img src="./docs/screens/phone-add.png" width="31%" alt="Add an individual stream, an M3U subscription or a file"></a>
+  <a href="./docs/screens/phone-playing.png"><img src="./docs/screens/phone-playing.png" width="31%" alt="Portrait playback with the full-screen button at bottom right"></a>
+  <a href="./docs/screens/phone-faves.png"><img src="./docs/screens/phone-faves.png" width="31%" alt="Favorite channels in a dedicated group"></a>
+</p>
+
+When live video cuts out, the player tries to reconnect and can switch to another stream for the same channel. You can also try streams manually without leaving the list.
+
+**[Browse the full gallery](./docs/screens.en.md)** for landscape playback, alternate streams, aspect ratio controls and all five icons.
+
+## Building your own setup
+
+Use the Android player on its own or add the M3U and XMLTV generator and optional network measurement service. Personal streams stay on your device and are excluded from health checks and reports.
 
 ## Installation
 

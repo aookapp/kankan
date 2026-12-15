@@ -1,12 +1,37 @@
-<img src="android/res/mipmap-xxxhdpi/ic_launcher.png" width="84" height="84" alt="看看TV 黄色双眼">
-
 # 看看TV
-
-**上下换台，按数字找台，打开就接着看。** 手机和电视都能用。长辈模式放大台号和操作按钮。遇到直播意外中断，播放器会尝试恢复同一台。
 
 [English](README.en.md) · [Android 构建](android/README.md) · [播放器来源](android/PLAYER.md) · [许可范围](LICENSING.md)
 
-本项目包含手机与电视共用的 Android 播放器、M3U 与 XMLTV 生成器，以及可选的检测报告服务。默认安装包支持手动添加直播链接、订阅 M3U 和导入本地文件，不预置频道、地区订阅、节目单或报告服务地址。只使用你有权访问和处理的来源。
+[![看看TV 的手机播放页和电视选台界面](./docs/screens/cover.jpg)](./docs/screens.md)
+
+**看看TV 是一款免费的安卓直播播放器，手机和电视都能用。** 添加频道后，再打开会优先回到上次看的台。通用版不内置频道，图中内容为模拟演示。
+
+## 电视上，按熟悉的键就能换台
+
+按**上下键**换台，按**确认键**打开频道列表，选台时还能看到正在播的画面。家里长辈看不清台号，可以在设置中打开**长辈模式**。遥控器没有数字键，也能用屏幕键盘直接选台。
+
+<p align="center">
+  <a href="./docs/screens/tv-large.png"><img src="./docs/screens/tv-large.png" width="48%" alt="长辈模式下放大的台号、频道名和选中行"></a>
+  <a href="./docs/screens/tv-digits.png"><img src="./docs/screens/tv-digits.png" width="48%" alt="屏幕数字键盘预览第 12 台长江纪行"></a>
+</p>
+
+## 手机上，常看的台放在一起
+
+打开**我的频道**，添加直播链接、M3U 订阅或本机播放列表。上下滑动换台，点亮爱心后，在**收藏**分组里就能找到喜欢的频道。
+
+<p align="center">
+  <a href="./docs/screens/phone-add.png"><img src="./docs/screens/phone-add.png" width="31%" alt="我的频道，支持添加链接、M3U 订阅和本机列表"></a>
+  <a href="./docs/screens/phone-playing.png"><img src="./docs/screens/phone-playing.png" width="31%" alt="手机竖屏播放和底部全屏键"></a>
+  <a href="./docs/screens/phone-faves.png"><img src="./docs/screens/phone-faves.png" width="31%" alt="收藏分组里的常看频道"></a>
+</p>
+
+直播突然中断，播放器会先重连当前频道。有备用线路时，它会尝试同台换线。手动切换线路后，列表也会留在原处。
+
+**[查看完整界面图册](./docs/screens.md)**，了解横屏播放、切换线路、画面比例和五款桌面图标。
+
+## 自己搭建和维护
+
+只用播放器不需要自建服务器。仓库还提供 M3U 与 XMLTV 生成工具，以及可选的检测报告服务。请只使用有权访问和处理的来源。
 
 | 目的 | 操作 |
 | --- | --- |
